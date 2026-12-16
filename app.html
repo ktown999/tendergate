@@ -1,0 +1,1359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TenderGate — compliance matrix workbench</title>
+<meta name="description" content="Build a gated compliance matrix for a tender: every requirement, owner, evidence and status, with submission blocked until the mandatory ones are met. Runs in your browser — nothing is uploaded.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#101720">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101720'/%3E%3Cpath d='M9 7v18M9 16h9a5 5 0 0 0 0-10H9' stroke='%237FCDB0' stroke-width='2.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --ink:#101720; --ink-2:#26303B; --muted:#5C6470; --muted-2:#7C848E;
+  --bg:#F6F5F1; --card:#FFFFFF; --line:#E3E1DA; --line-2:#EFEDE6;
+  --accent:#17624F; --accent-2:#1F7A62; --accent-soft:#E7F1EC;
+  --red:#A32217; --red-soft:#FBEBE8; --amber:#87580F; --amber-soft:#FBF1DF;
+  --blue:#1E4E8C; --blue-soft:#EAF0F8; --grey-soft:#F1F0EB;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Helvetica,Arial,"Liberation Sans","DejaVu Sans",sans-serif;
+  --shadow:0 1px 2px rgba(16,23,32,.04),0 8px 24px rgba(16,23,32,.06);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3,h4{margin:0;letter-spacing:-.01em}
+.hide{display:none !important}
+.wrap{max-width:1280px;margin:0 auto;padding:0 24px}
+
+/* top bar */
+.topbar{position:sticky;top:0;z-index:40;background:rgba(246,245,241,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.topbar-in{display:flex;align-items:center;gap:18px;height:60px}
+.brand{display:flex;align-items:center;gap:9px;min-width:0}
+.brand img{width:26px;height:auto;display:block}
+.logo-fallback{display:none;width:26px;height:26px;border-radius:7px;background:var(--ink);color:#7FCDB0;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+.brand .cb{font-size:11px;letter-spacing:.16em;font-weight:600;color:var(--muted-2)}
+.brand .pn{font-weight:700;font-size:15.5px;letter-spacing:-.01em}
+.bid-title{flex:1;min-width:0;text-align:center;font-size:13.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:650;letter-spacing:.02em;white-space:nowrap}
+.chip.blocked{background:var(--red-soft);color:var(--red)}
+.chip.risk{background:var(--amber-soft);color:var(--amber)}
+.chip.ready{background:var(--accent-soft);color:var(--accent)}
+.chip.plan{background:var(--ink);color:#fff}
+.chip.plan.free{background:var(--grey-soft);color:var(--muted)}
+.chip.dot::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+.tb-actions{display:flex;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:.12s}
+.btn:hover{border-color:#CFCBC1;background:#FDFCFA}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:#1B2530}
+.btn.green{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.green:hover{background:var(--accent-2)}
+.btn.ghost{background:transparent}
+.btn.sm{padding:5px 9px;font-size:12px;border-radius:7px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.danger{color:var(--red);border-color:#EBD3CF}
+
+/* tabs */
+.tabs{background:var(--bg);border-bottom:1px solid var(--line);position:sticky;top:60px;z-index:30}
+.tabs-in{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs-in::-webkit-scrollbar{display:none}
+.tab{appearance:none;border:0;background:transparent;padding:12px 14px 11px;font-size:13.5px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+.tab .n{font-family:var(--mono);font-size:11px;color:var(--muted-2);margin-left:5px}
+.tab.active{color:var(--ink);border-bottom-color:var(--ink)}
+.tab:hover{color:var(--ink)}
+
+main{padding:26px 0 60px}
+.grid{display:grid;gap:18px}
+.cols-2{grid-template-columns:minmax(0,1fr) 360px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line-2)}
+.card-h h2{font-size:15px;font-weight:700}
+.card-h .sub{font-size:12.5px;color:var(--muted)}
+.card-b{padding:18px}
+.card-b.tight{padding:12px}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono);font-size:12.5px}
+.small{font-size:12.5px}
+.tiny{font-size:11.5px}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--muted-2)}
+
+/* forms */
+label.f{display:block;margin-bottom:12px}
+label.f span{display:block;font-size:12px;font-weight:650;color:var(--muted);margin-bottom:5px}
+input[type=text],input[type=date],input[type=datetime-local],input[type=number],select,textarea{
+  width:100%;border:1px solid var(--line);border-radius:9px;background:#fff;padding:9px 11px;font-size:14px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:#B9C6C0;box-shadow:0 0 0 3px rgba(23,98,79,.10)}
+textarea{resize:vertical;line-height:1.55;font-size:13px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.hint{font-size:11.5px;color:var(--muted-2);margin-top:4px}
+
+/* gate card */
+.gate{border-radius:14px;padding:18px;border:1px solid var(--line);background:#fff}
+.gate.blocked{border-color:#EBC9C4;background:linear-gradient(180deg,#FDF3F1,#fff)}
+.gate.risk{border-color:#EADBBB;background:linear-gradient(180deg,#FDF7EC,#fff)}
+.gate.ready{border-color:#C9E0D6;background:linear-gradient(180deg,#F1F8F4,#fff)}
+.gate .verdict{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.gate .verdict h3{font-size:19px;letter-spacing:-.02em}
+.gate ul{margin:12px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
+.gate li{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.45}
+.gate li .ic{flex:0 0 18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;margin-top:1px}
+.ic.ok{background:var(--accent-soft);color:var(--accent)}
+.ic.no{background:var(--red-soft);color:var(--red)}
+.ic.warn{background:var(--amber-soft);color:var(--amber)}
+.gate li b{font-weight:650}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px}
+.tile .k{font-size:11.5px;font-weight:650;color:var(--muted);letter-spacing:.02em}
+.tile .v{font-size:26px;font-weight:700;letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+.tile .d{font-size:11.5px;color:var(--muted-2);margin-top:2px}
+.bar{height:7px;border-radius:6px;background:var(--grey-soft);overflow:hidden;margin-top:9px}
+.bar > i{display:block;height:100%;border-radius:6px;background:var(--accent)}
+.bar.red > i{background:var(--red)}
+.bar.amber > i{background:#C58A2A}
+
+/* matrix table */
+.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line-2)}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.fbtn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
+.fbtn.active{background:var(--ink);border-color:var(--ink);color:#fff}
+.fbtn .c{font-family:var(--mono);font-size:11px;opacity:.75;margin-left:4px}
+.search{position:relative;margin-left:auto}
+.search input{width:210px;padding:7px 10px 7px 30px;font-size:12.5px;border-radius:999px}
+.search svg{position:absolute;left:10px;top:8px;opacity:.45}
+.table-scroll{overflow:auto;max-height:calc(100vh - 290px)}
+table.mx{width:100%;border-collapse:separate;border-spacing:0;font-size:12.8px;min-width:1080px}
+table.mx th{position:sticky;top:0;z-index:2;background:#FBFAF7;text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-2);font-weight:700;padding:9px 10px;border-bottom:1px solid var(--line)}
+table.mx td{padding:9px 10px;border-bottom:1px solid var(--line-2);vertical-align:top}
+table.mx tr:hover td{background:#FCFBF8}
+table.mx td.ref{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap;width:62px}
+table.mx td.txt{min-width:310px;line-height:1.45}
+table.mx td.txt .sec{display:block;font-size:10.5px;color:var(--muted-2);margin-bottom:2px;letter-spacing:.02em}
+.tag{display:inline-block;border-radius:5px;padding:2px 7px;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.tag.mandatory{background:var(--red-soft);color:var(--red)}
+.tag.scored{background:var(--blue-soft);color:var(--blue)}
+.tag.info{background:var(--grey-soft);color:var(--muted)}
+select.st{width:112px;padding:5px 6px;font-size:12px;border-radius:7px;border:1px solid var(--line);background:#fff}
+select.st.met{border-color:#BFDCCE;background:#F2F9F5;color:#17624F;font-weight:650}
+select.st.gap{border-color:#EBC9C4;background:#FDF3F1;color:var(--red);font-weight:650}
+select.st.partial{border-color:#EADBBB;background:#FDF7EC;color:var(--amber);font-weight:650}
+input.cell{border:1px solid transparent;background:transparent;border-radius:6px;padding:4px 6px;font-size:12.5px;width:100%}
+input.cell:hover{border-color:var(--line)}
+input.cell:focus{border-color:#B9C6C0;background:#fff}
+.td-owner{width:110px}
+.td-ev{width:215px}
+.td-resp{width:120px}
+.ev{display:flex;flex-direction:column;gap:3px}
+.evdate{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ev input[type=date]{border:1px solid transparent;background:transparent;padding:1px 2px;font-size:11.5px;width:132px;flex:0 0 auto}
+.ev input[type=date]::-webkit-calendar-picker-indicator{width:12px;height:12px;padding:0;margin:0 0 0 2px;opacity:.4}
+.ev input[type=date]:hover{border-color:var(--line)}
+.ev .expbad{color:var(--red);font-size:10.5px;font-weight:650;white-space:nowrap;background:var(--red-soft);border-radius:4px;padding:1px 5px}
+.rowdel{opacity:0;border:0;background:transparent;cursor:pointer;color:var(--muted-2);padding:2px}
+tr:hover .rowdel{opacity:1}
+.rowdel:hover{color:var(--red)}
+
+.empty{padding:34px 20px;text-align:center;color:var(--muted)}
+.empty h3{font-size:16px;color:var(--ink);margin-bottom:6px}
+.empty p{margin:0 auto 14px;max-width:460px;font-size:13px}
+
+/* docs list */
+.docs{display:flex;flex-direction:column;gap:2px}
+.doc{display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid var(--line-2)}
+.doc:last-child{border-bottom:0}
+.doc input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
+.doc .nm{flex:1;font-size:13px}
+.doc.done .nm{color:var(--muted-2);text-decoration:line-through}
+.doc .tag{font-size:10px}
+
+/* archive */
+.arch{display:flex;flex-direction:column;gap:8px}
+.arch .it{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:9px}
+.arch .it .nm{flex:1;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arch .it .dt{font-size:11px;color:var(--muted-2)}
+
+/* export cards */
+.exp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.exp{display:flex;flex-direction:column;gap:8px;padding:18px;border:1px solid var(--line);border-radius:13px;background:#fff}
+.exp h3{font-size:15px}
+.exp p{margin:0;font-size:12.8px;color:var(--muted);line-height:1.5}
+.exp .acts{display:flex;gap:8px;margin-top:auto;padding-top:8px;flex-wrap:wrap}
+.lock{background:var(--amber-soft);color:var(--amber);border-radius:7px;padding:6px 9px;font-size:11.5px;font-weight:650}
+
+/* modal */
+dialog{border:0;border-radius:16px;padding:0;max-width:520px;width:calc(100% - 32px);box-shadow:0 30px 80px rgba(16,23,32,.25)}
+dialog::backdrop{background:rgba(16,23,32,.42)}
+.dlg-h{padding:18px 20px 0}
+.dlg-h h3{font-size:18px}
+.dlg-b{padding:14px 20px 20px;font-size:13.5px;color:var(--ink-2)}
+.dlg-b p{margin:0 0 10px;line-height:1.55}
+.dlg-b ul{margin:0 0 14px;padding-left:18px;font-size:13px;color:var(--ink-2)}
+.dlg-b li{margin-bottom:4px}
+.dlg-f{display:flex;gap:8px;justify-content:flex-end;padding:0 20px 20px}
+.price-big{font-size:30px;font-weight:700;letter-spacing:-.03em}
+.price-big span{font-size:14px;font-weight:600;color:var(--muted)}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:90;max-width:90vw}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+footer.f{max-width:1280px;margin:0 auto;padding:26px 24px 40px;border-top:1px solid var(--line);display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--muted-2)}
+footer.f .l{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+footer.f img{width:18px;opacity:.75}
+footer.f a{color:var(--muted)}
+
+/* print sheets */
+#printRoot{display:none}
+@media print{
+  body{background:#fff}
+  .topbar,.tabs,main,footer.f,#toast,dialog{display:none !important}
+  #printRoot{display:block !important}
+}
+@page matrixpage{size:A4 landscape;margin:9mm}
+@page summarypage{size:A4 portrait;margin:12mm}
+.sheet.print-matrix{page:matrixpage}
+.sheet.print-summary{page:summarypage}
+.sheet{font-family:var(--sans);color:#101720;font-size:10.5px}
+.sheet .hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5px solid #101720;padding-bottom:7px;margin-bottom:10px}
+.sheet .hd .t{font-size:15px;font-weight:700;letter-spacing:-.01em}
+.sheet .hd .m{font-size:9.5px;color:#5C6470;margin-top:2px}
+.sheet .hd .r{text-align:right;font-size:9.5px;color:#5C6470}
+.sheet .meta{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.sheet .meta > div{border:1px solid #E3E1DA;border-radius:5px;padding:5px 7px}
+.sheet .strip{display:flex;gap:14px;flex-wrap:wrap;font-size:9px;margin:0 0 8px;padding:4px 7px;background:#F1F0EB;border-radius:4px;color:#3C444D}
+.sheet .strip b{font-weight:700}
+.sheet .meta .k{font-size:8px;letter-spacing:.08em;text-transform:uppercase;color:#7C848E}
+.sheet .meta .v{font-size:10px;font-weight:600;margin-top:1px}
+.sheet table{width:100%;border-collapse:collapse;font-size:9px}
+.sheet th{background:#F1F0EB;text-align:left;padding:4px 5px;border:1px solid #DDDAD2;font-size:8px;text-transform:uppercase;letter-spacing:.05em;color:#5C6470}
+.sheet td{padding:4px 5px;border:1px solid #E6E3DC;vertical-align:top;line-height:1.35}
+.sheet tr.mand td.tp{color:#A32217;font-weight:700}
+.sheet .st{font-weight:700}
+.sheet .st.met{color:#17624F}
+.sheet .st.gap{color:#A32217}
+.sheet .st.partial{color:#87580F}
+.sheet .ft{display:flex;justify-content:space-between;margin-top:10px;padding-top:6px;border-top:1px solid #DDDAD2;font-size:8.5px;color:#7C848E}
+.sheet .wm{background:#FBEBE8;color:#A32217;border:1px dashed #DFB8B2;border-radius:5px;padding:4px 7px;font-size:8.5px;font-weight:700;letter-spacing:.12em;margin-bottom:7px}
+.summary .gatebox{border:1px solid #DDDAD2;border-radius:6px;padding:8px 10px;margin:8px 0 12px}
+.summary .gatebox .v{font-size:14px;font-weight:700}
+.summary ul{margin:6px 0 0;padding-left:16px}
+.summary table{font-size:9.5px}
+.summary .strip{display:flex;gap:14px;flex-wrap:wrap;font-size:9px;margin:0 0 8px;padding:4px 7px;background:#F1F0EB;border-radius:4px;color:#3C444D}
+.summary .strip b{font-weight:700}
+.summary .docs{font-size:8.8px;color:#3C444D;margin:2px 0 0}
+.summary .docs span{display:inline-block;margin:0 10px 2px 0}
+.summary .docs .no{color:#A32217;font-weight:700}
+.summary .sig{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:18px}
+.summary .sig div{border-top:1px solid #101720;padding-top:4px;font-size:8.5px;color:#5C6470}
+
+@media (max-width:1080px){
+  .cols-2{grid-template-columns:1fr}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .exp-grid{grid-template-columns:1fr}
+  .bid-title{display:none}
+  .brand .cb{display:none}
+}
+@media (max-width:700px){
+  .wrap{padding:0 14px}
+  main{padding:16px 0 40px}
+  .row2,.row3{grid-template-columns:1fr}
+  .topbar-in{height:54px;gap:8px}
+  .tabs{top:54px}
+  .tb-actions .lbl{display:none}
+  .brand{flex:0 0 auto}
+  .brand .pn{font-size:14px}
+  .chip.plan{display:none}
+  .tiles{grid-template-columns:1fr 1fr}
+  footer.f{padding:20px 14px 34px}
+  /* matrix becomes a stack of cards */
+  .table-scroll{max-height:none}
+  table.mx{min-width:0;display:block}
+  table.mx thead{display:none}
+  table.mx tbody{display:block}
+  table.mx tr{display:block;border:1px solid var(--line);border-radius:11px;margin:0 10px 10px;padding:8px 10px;background:#fff}
+  table.mx td{display:block;border:0;padding:3px 0;width:auto !important}
+  table.mx td.ref{font-weight:700;color:var(--ink);font-size:12.5px}
+  table.mx td.txt{min-width:0;margin-bottom:6px}
+  table.mx td:empty{display:none}
+  table.mx td select.st{width:100%}
+  table.mx td .rowdel{opacity:1;position:absolute;right:16px}
+  table.mx tr{position:relative}
+  #filters{width:100%}
+  .search{margin-left:0;width:100%}
+  .search input{width:100%}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <div class="brand">
+      <img src="assets/corebridge_logo.png" alt="COREBRIDGE" onerror="this.style.display='none';document.getElementById('logoFallback').style.display='flex'">
+      <span class="logo-fallback" id="logoFallback">C</span>
+      <span class="cb">COREBRIDGE /</span>
+      <span class="pn">TenderGate</span>
+    </div>
+    <div class="bid-title" id="bidTitle">No bid loaded</div>
+    <div class="tb-actions">
+      <span class="chip dot blocked hide" id="gateChip">Blocked</span>
+      <span class="chip plan free" id="planChip">Free</span>
+      <button class="btn sm" id="btnOpenSample"><span class="lbl">Sample bid</span></button>
+      <button class="btn sm" id="btnLicense">Licence</button>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs">
+  <div class="wrap tabs-in" role="tablist">
+    <button class="tab active" data-view="setup">Setup</button>
+    <button class="tab" data-view="matrix">Matrix <span class="n" id="tabCount">0</span></button>
+    <button class="tab" data-view="gate">Readiness</button>
+    <button class="tab" data-view="export">Exports</button>
+    <button class="tab" data-view="archive">Archive</button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <!-- SETUP -->
+  <section id="view-setup">
+    <div class="grid cols-2">
+      <div class="grid" style="align-content:start">
+        <div class="card">
+          <div class="card-h">
+            <h2>Bid details</h2>
+            <span class="sub">Used on every export</span>
+          </div>
+          <div class="card-b">
+            <div class="row2">
+              <label class="f"><span>Bid name</span><input type="text" id="fName" placeholder="Highways maintenance framework — Lot 2"></label>
+              <label class="f"><span>Buying organisation</span><input type="text" id="fBuyer" placeholder="Northgate County Council"></label>
+            </div>
+            <div class="row3">
+              <label class="f"><span>Reference</span><input type="text" id="fRef" placeholder="NCC/HW/2026/014"></label>
+              <label class="f"><span>Closing date &amp; time</span><input type="datetime-local" id="fDeadline"></label>
+              <label class="f"><span>Questions deadline</span><input type="date" id="fQa"></label>
+            </div>
+            <div class="row3">
+              <label class="f"><span>Site visit / clarification</span><input type="date" id="fSite"></label>
+              <label class="f"><span>Your organisation</span><input type="text" id="fOrg" placeholder="Marlow Civil Ltd"></label>
+              <label class="f"><span>Currency</span>
+                <select id="fCur"><option value="GBP">GBP (£)</option><option value="USD">USD ($)</option><option value="EUR">EUR (€)</option><option value="AUD">AUD ($)</option><option value="CAD">CAD ($)</option></select>
+              </label>
+            </div>
+            <div class="row2">
+              <label class="f"><span>Minimum scored coverage for the gate (%)</span><input type="number" id="fCoverage" min="0" max="100" step="5" value="80"></label>
+              <label class="f"><span>Bid owner</span><input type="text" id="fOwner" placeholder="Who signs this off"></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h">
+            <h2>Capture requirements</h2>
+            <span class="sub">Paste the tender text — clause numbers are kept</span>
+          </div>
+          <div class="card-b">
+            <label class="f"><span>Tender text (numbered clauses, bullets or one requirement per line)</span>
+              <textarea id="fPaste" rows="8" placeholder="2.1 The Contractor must hold a current ISO 9001 certificate.
+2.2 The Contractor shall provide evidence of Employers Liability insurance of at least £10 million.
+3.1 Method statement: mobilisation and winter service response times. (20 points)"></textarea>
+            </label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <button class="btn green" id="btnSplit">Split into requirements</button>
+              <button class="btn" id="btnTsv">Import table (TSV/CSV)</button>
+              <button class="btn ghost" id="btnDemoText">Use sample text</button>
+              <span class="small muted" id="splitInfo"></span>
+            </div>
+            <p class="hint">The splitter recognises numbering (2.1, 3.4.1, (a), 1),), bullets and headings. It flags mandatory language (“must”, “shall”, “will be rejected”) and scores (“20 points”, “30%”), and keeps every row traceable to its clause. You confirm each row in the Matrix — nothing is rewritten for you.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h">
+            <h2>Required documents</h2>
+            <span class="sub">Tick what is attached</span>
+          </div>
+          <div class="card-b tight">
+            <div class="docs" id="docList"></div>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <input type="text" id="fDoc" placeholder="Add a required document…">
+              <button class="btn sm" id="btnAddDoc">Add</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid" style="align-content:start">
+        <div id="gateMini"></div>
+        <div class="card">
+          <div class="card-h"><h2>Start from a sample</h2></div>
+          <div class="card-b" style="display:flex;flex-direction:column;gap:8px">
+            <button class="btn" data-preset="1">Highways framework (public sector)</button>
+            <button class="btn" data-preset="2">Managed IT services (NHS-style)</button>
+            <button class="btn" data-preset="3">Cleaning contract (closing soon)</button>
+            <p class="hint">Samples are complete worked bids: requirements, owners, evidence, documents, gaps. Replace them with yours — the sample is not sent anywhere.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>How the gate reads a bid</h2></div>
+          <div class="card-b">
+            <ol class="small" style="margin:0;padding-left:18px;color:var(--ink-2);line-height:1.65">
+              <li>Every <b>mandatory</b> requirement must be marked <b>Met</b>.</li>
+              <li>No evidence may <b>expire before the closing date</b>.</li>
+              <li>Every <b>required document</b> must be attached.</li>
+              <li><b>Scored coverage</b> must reach your threshold (warning, not a block).</li>
+              <li>The <b>closing date</b> must still be ahead.</li>
+            </ol>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>This browser only</h2></div>
+          <div class="card-b small muted" style="line-height:1.6">
+            Nothing is uploaded. The workbench writes to this browser’s local storage, so a confidential tender never leaves the device. Move a bid to a colleague with <b>Exports → Submission pack (JSON)</b>.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MATRIX -->
+  <section id="view-matrix" class="hide">
+    <div id="matrixBanner" style="margin-bottom:14px"></div>
+    <div class="card">
+      <div class="toolbar">
+        <div class="filters" id="filters">
+          <button class="fbtn active" data-f="all">All <span class="c" id="cAll">0</span></button>
+          <button class="fbtn" data-f="mandatory">Mandatory <span class="c" id="cMand">0</span></button>
+          <button class="fbtn" data-f="open">Open <span class="c" id="cOpen">0</span></button>
+          <button class="fbtn" data-f="gap">Gaps <span class="c" id="cGap">0</span></button>
+          <button class="fbtn" data-f="expiring">Evidence expiring <span class="c" id="cExp">0</span></button>
+        </div>
+        <div class="search">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#101720" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="text" id="fSearch" placeholder="Search clause, text, owner…">
+        </div>
+        <button class="btn sm" id="btnAddReq">+ Requirement</button>
+      </div>
+      <div class="table-scroll" id="matrixScroll">
+        <table class="mx">
+          <thead>
+            <tr>
+              <th>Clause</th><th>Requirement</th><th>Type</th><th>Status</th><th>Owner</th><th>Evidence</th><th>Response ref.</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="mxBody"></tbody>
+        </table>
+        <div id="mxEmpty"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GATE -->
+  <section id="view-gate" class="hide">
+    <div class="grid" style="grid-template-columns:minmax(0,1fr) 380px">
+      <div class="grid" style="align-content:start">
+        <div id="gateMain"></div>
+        <div class="card">
+          <div class="card-h"><h2>Coverage by section</h2><span class="sub">Mandatory met / total</span></div>
+          <div class="card-b tight" id="sectionTable"></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>Evidence register</h2><span class="sub">Every certificate, policy or reference used in this bid</span></div>
+          <div class="card-b tight" id="evidenceTable"></div>
+        </div>
+      </div>
+      <div class="grid" style="align-content:start">
+        <div class="card">
+          <div class="card-h"><h2>Required documents</h2><span class="sub" id="docCount"></span></div>
+          <div class="card-b tight"><div class="docs" id="docListGate"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>Deadline</h2></div>
+          <div class="card-b" id="deadlineBox"></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>What would disqualify this bid</h2></div>
+          <div class="card-b small" id="dqList"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXPORTS -->
+  <section id="view-export" class="hide">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px">
+      <div>
+        <h2 style="font-size:20px;letter-spacing:-.02em">Exports</h2>
+        <p class="small muted" style="margin:4px 0 0">What leaves this browser, and what stays. Every PDF is generated by the browser’s own print dialog — no server renders it.</p>
+      </div>
+      <span class="chip plan free" id="exportPlan">Free</span>
+    </div>
+    <div class="exp-grid">
+      <div class="exp">
+        <h3>Compliance matrix (A4 landscape)</h3>
+        <p>The working document for your bid team and the evaluator: clause, requirement, type, status, owner, evidence, response reference. One row per requirement, in clause order.</p>
+        <div class="acts">
+          <button class="btn green" data-print="matrix">Print / save as PDF</button>
+          <span class="tiny muted" id="wmNote1"></span>
+        </div>
+      </div>
+      <div class="exp">
+        <h3>Readiness summary (A4 portrait)</h3>
+        <p>The one-page sign-off: gate verdict, the five rules, blockers, coverage, sign-off lines. This is what a bid director reads before the file is uploaded to the portal.</p>
+        <div class="acts">
+          <button class="btn green" data-print="summary">Print / save as PDF</button>
+          <span class="tiny muted" id="wmNote2"></span>
+        </div>
+      </div>
+      <div class="exp">
+        <h3>Matrix as CSV</h3>
+        <p>Drop it into the buyer’s spreadsheet, or into your own tracker. Columns: clause, section, requirement, type, weight, status, owner, evidence, evidence expiry, response reference, notes.</p>
+        <div class="acts">
+          <button class="btn" data-csv="1" id="btnCsv">Download CSV</button>
+          <span class="lock hide" id="csvLock">Pro or Bid Pass</span>
+        </div>
+      </div>
+      <div class="exp">
+        <h3>Submission pack (JSON)</h3>
+        <p>Hand the bid to a colleague without a server: they open this file in their own browser and see the same matrix, evidence and gate. No account, no upload.</p>
+        <div class="acts">
+          <button class="btn" data-pack="1" id="btnPack">Export pack</button>
+          <button class="btn ghost" data-pack-import="1">Import pack</button>
+          <span class="lock hide" id="packLock">Pro or Bid Pass</span>
+        </div>
+        <input type="file" id="packFile" accept=".json,application/json" class="hide">
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:18px">
+      <div class="card-h"><h2>Before you submit</h2><span class="sub">The five checks TenderGate runs</span></div>
+      <div class="card-b" id="exportChecks"></div>
+    </div>
+  </section>
+
+  <!-- ARCHIVE -->
+  <section id="view-archive" class="hide">
+    <div class="grid cols-2">
+      <div class="card">
+        <div class="card-h"><h2>Saved bids</h2><span class="sub" id="archCount"></span></div>
+        <div class="card-b">
+          <div class="arch" id="archList"></div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="btn green" id="btnArchiveSave">Save current bid</button>
+            <span class="lock hide" id="archLock">Pro</span>
+          </div>
+          <p class="hint">Free keeps one live bid and no archive. A Bid Pass keeps one saved copy. Pro keeps unlimited saved bids in this browser.</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Plan &amp; licence</h2></div>
+        <div class="card-b" id="planBox"></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="f">
+  <div class="l">
+    <img src="assets/corebridge_logo.png" alt="" onerror="this.style.display='none'">
+    <span>Operated by COREBRIDGE · bridgeco31@gmail.com</span>
+  </div>
+  <div class="l">
+    <span>TenderGate is a record-keeping and workflow tool, not legal advice.</span>
+    <a href="index.html">Product page</a>
+  </div>
+</footer>
+
+<div id="printRoot"></div>
+<div id="toast" role="status"></div>
+
+<dialog id="dlg">
+  <div class="dlg-h"><h3 id="dlgTitle"></h3></div>
+  <div class="dlg-b" id="dlgBody"></div>
+  <div class="dlg-f" id="dlgFoot"></div>
+</dialog>
+
+<script>
+(function(){
+"use strict";
+var STORE='tg_state_v1';
+var $=function(s,r){return (r||document).querySelector(s);};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
+
+var TYPE={mandatory:'Mandatory',scored:'Scored',info:'Info'};
+var STATUS={todo:'Not started',draft:'Draft',partial:'Partial',met:'Met',gap:'Gap',na:'N/A'};
+var SCORE={met:1,partial:0.5,draft:0.25,todo:0,gap:0,na:null};
+var PLAN_LABEL={free:'Free',pass:'Bid Pass',pro:'Pro'};
+
+function uid(){return Math.random().toString(36).slice(2,9);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function now(){return new Date();}
+function isoDate(d){return d.toISOString().slice(0,10);}
+function addDays(n,h){var d=new Date();d.setDate(d.getDate()+n);d.setHours(h==null?12:h,0,0,0);return d;}
+function fmtDT(v){ if(!v) return '—'; var d=new Date(v); if(isNaN(d)) return '—';
+  return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})+' · '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); }
+function fmtD(v){ if(!v) return '—'; var d=new Date(v); if(isNaN(d)) return '—'; return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
+function daysTo(v){ if(!v) return null; var d=new Date(v); if(isNaN(d)) return null; return Math.ceil((d-now())/86400000); }
+function pct(x){ return Math.round(x*1000)/10; }
+function money(cur,v){var s={GBP:'£',USD:'$',EUR:'€',AUD:'A$',CAD:'C$'}[cur]||'';return s+ (Math.round(v*100)/100).toLocaleString('en-GB');}
+
+/* ---------------- state ---------------- */
+function blankState(){
+  return {v:1,plan:'free',license:null,settings:{minCoverage:80},
+    bid:{name:'',buyer:'',ref:'',deadline:'',qa:'',site:'',org:'',cur:'GBP',owner:''},
+    reqs:[],docs:[],archive:[],ui:{view:'setup',filter:'all',search:''}};
+}
+var state=blankState();
+
+function load(){
+  try{var raw=localStorage.getItem(STORE); if(!raw) return false; var o=JSON.parse(raw); if(!o||!o.bid) return false;
+    state=Object.assign(blankState(),o); state.settings=Object.assign({minCoverage:80},o.settings||{});
+    state.ui=Object.assign({view:'setup',filter:'all',search:''},o.ui||{}); return true;
+  }catch(e){return false;}
+}
+var saveT=null;
+function save(){ clearTimeout(saveT); saveT=setTimeout(function(){ try{localStorage.setItem(STORE,JSON.stringify(state));}catch(e){toast('Could not save: browser storage is full or blocked.');} },120); }
+
+/* ---------------- entitlement ---------------- */
+function entitlement(){
+  var lic=state.license;
+  if(state.plan==='pro'){
+    if(lic&&lic.expiresAt&&new Date(lic.expiresAt)<now()) return {plan:'free',expired:true};
+    return {plan:'pro'};
+  }
+  if(state.plan==='pass'){
+    if(!lic||!lic.expiresAt) return {plan:'free'};
+    if(new Date(lic.expiresAt)<now()) return {plan:'free',expired:true};
+    return {plan:'pass'};
+  }
+  return {plan:'free'};
+}
+function isPaid(){return entitlement().plan!=='free';}
+var LIMITS={free:{reqs:20,archive:0,csv:false,pack:false,watermark:true},pass:{reqs:Infinity,archive:1,csv:true,pack:true,watermark:false},pro:{reqs:Infinity,archive:Infinity,csv:true,pack:true,watermark:false}};
+function limits(){return LIMITS[entitlement().plan]||LIMITS.free;}
+
+/* ---------------- parsing ---------------- */
+var MAND=/\b(must|shall|mandatory|required|will be rejected|pass\/fail|minimum (?:requirement|standard|level)|compulsory|non-negotiable|is a condition|failure to)\b/i;
+var SCORED=/\b(scored|score|marks|points|weight(?:ed|ing)?|evaluat\w*|graded|quality criterion|assessment|sub-criteria)\b/i;
+var HEAD=/^(section|part|annex|appendix|schedule|lot)\b/i;
+var NUMLINE=/^\s*(?:\(?((?:\d+(?:\.\d+)*)|[A-Za-z]|\d+)\)?[.)]?)\s+(.{6,})$/;
+
+function classify(text){
+  if(MAND.test(text)) return 'mandatory';
+  if(SCORED.test(text)) return 'scored';
+  return 'info';
+}
+function weightOf(text){
+  var m=text.match(/(\d+(?:\.\d+)?)\s*(?:points?|marks?|%)/i);
+  return m?parseFloat(m[1]):0;
+}
+function parseRequirements(text){
+  var lines=String(text||'').replace(/\r/g,'').split('\n');
+  var out=[],section='',seen={};
+  for(var i=0;i<lines.length;i++){
+    var line=lines[i].trim();
+    if(!line) continue;
+    if(line.length<=90 && HEAD.test(line)){section=line.replace(/\s+/g,' ');continue;}
+    if(line.length<=70 && !/[.;:]$/.test(line) && line===line.toUpperCase() && /[A-Z]{3}/.test(line)){section=line.replace(/\s+/g,' ');continue;}
+    var ref='',txt=line;
+    var m=line.match(NUMLINE);
+    if(m){ref=m[1];txt=m[2];}
+    else if(/^[-•*·—–]\s+/.test(line)){txt=line.replace(/^[-•*·—–]\s+/,'');}
+    txt=txt.replace(/^[:\-–—]\s*/,'').replace(/\s+/g,' ').trim();
+    if(!txt) continue;
+    var type=classify(txt);
+    if(txt.length<22 && type==='info') continue;
+    var key=(ref+'|'+txt.toLowerCase()).slice(0,160);
+    if(seen[key]) continue;
+    seen[key]=1;
+    out.push({id:'r'+uid(),ref:ref,section:section,text:txt,type:type,weight:weightOf(txt),
+      status:'todo',owner:'',evidence:{name:'',expires:''},resp:'',notes:''});
+    if(out.length>=300) break;
+  }
+  return out;
+}
+function parseTsv(text){
+  var lines=String(text||'').replace(/\r/g,'').split('\n').filter(function(l){return l.trim();});
+  if(!lines.length) return {rows:[],error:'Nothing to import.'};
+  var head=lines[0].toLowerCase();
+  var delim=head.indexOf('\t')>-1?'\t':',';
+  var cols=lines[0].split(delim).map(function(c){return c.trim().toLowerCase();});
+  var find=function(names){for(var i=0;i<cols.length;i++){for(var j=0;j<names.length;j++){if(cols[i].indexOf(names[j])>-1) return i;}}return -1;};
+  var iText=find(['requirement','clause text','description','text']);
+  if(iText<0) return {rows:[],error:'No “requirement” column found in the header row.'};
+  var iRef=find(['clause','ref']),iSec=find(['section']),iType=find(['type']),iW=find(['weight','points','marks']),iSt=find(['status']),iOwn=find(['owner']),iEv=find(['evidence']);
+  var rows=[];
+  for(var r=1;r<lines.length;r++){
+    var cells=lines[r].split(delim);
+    var txt=(cells[iText]||'').trim(); if(!txt) continue;
+    var type=(iType>-1?(cells[iType]||'').trim().toLowerCase():'');
+    type=({mandatory:'mandatory',scored:'scored',info:'info','':'info'})[type]||classify(txt);
+    var st=(iSt>-1?(cells[iSt]||'').trim().toLowerCase():'');
+    st=({met:'met',partial:'partial',draft:'draft',gap:'gap','n/a':'na','not started':'todo','':'todo'})[st]||'todo';
+    rows.push({id:'r'+uid(),ref:iRef>-1?(cells[iRef]||'').trim():'',section:iSec>-1?(cells[iSec]||'').trim():'',
+      text:txt,type:type,weight:iW>-1?parseFloat(cells[iW])||0:weightOf(txt),status:st,
+      owner:iOwn>-1?(cells[iOwn]||'').trim():'',evidence:{name:iEv>-1?(cells[iEv]||'').trim():'',expires:''},resp:'',notes:''});
+  }
+  return {rows:rows};
+}
+
+/* ---------------- compute ---------------- */
+function compute(){
+  var r=state.reqs||[];
+  var mand=r.filter(function(x){return x.type==='mandatory';});
+  var mandMet=mand.filter(function(x){return x.status==='met'||x.status==='na';}).length;
+  var mandOpen=mand.filter(function(x){return x.status!=='met'&&x.status!=='na';});
+  var scored=r.filter(function(x){return x.type==='scored';});
+  var wsum=0,ssum=0;
+  scored.forEach(function(x){var w=x.weight>0?x.weight:1;wsum+=w;ssum+=w*(SCORE[x.status]||0);});
+  var coverage=wsum?ssum/wsum:1;
+  var d=state.bid.deadline?new Date(state.bid.deadline):null;
+  var validD=d&&!isNaN(d);
+  var expiring=[],expired=[];
+  r.forEach(function(x){
+    if(!x.evidence||!x.evidence.expires) return;
+    var e=new Date(x.evidence.expires); if(isNaN(e)) return;
+    if(validD&&e<d) expiring.push(x);
+    if(e<now()) expired.push(x);
+  });
+  var docs=state.docs||[];
+  var docsMissing=docs.filter(function(x){return x.required&&!x.have;});
+  var open=r.filter(function(x){return x.status!=='met'&&x.status!=='na';});
+  var gaps=r.filter(function(x){return x.status==='gap';});
+  var blockers=[],warnings=[];
+  if(!r.length) blockers.push({k:'matrix',t:'No requirements captured yet.'});
+  if(mand.length&&mandOpen.length) blockers.push({k:'mandatory',t:mandOpen.length+' mandatory requirement'+(mandOpen.length>1?'s are':' is')+' not met.'});
+  if(!mand.length&&r.length) warnings.push({k:'none-mandatory',t:'No requirement is marked mandatory — check the tender before relying on the gate.'});
+  if(expiring.length) blockers.push({k:'evidence',t:expiring.length+' piece'+(expiring.length>1?'s':'')+' of evidence expire before the closing date.'});
+  if(docsMissing.length) blockers.push({k:'docs',t:docsMissing.length+' required document'+(docsMissing.length>1?'s are':' is')+' not attached.'});
+  if(!validD) blockers.push({k:'deadline',t:'Closing date is not set.'});
+  else if(d<now()) blockers.push({k:'deadline',t:'The closing date has already passed.'});
+  if(validD&&d>=now()&&(d-now())<7*86400000) warnings.push({k:'soon',t:'Closing in '+(daysTo(state.bid.deadline)||0)+' days.'});
+  if(scored.length&&coverage*100<(state.settings.minCoverage||80)) warnings.push({k:'coverage',t:'Scored coverage is '+Math.round(coverage*100)+'% — below your '+(state.settings.minCoverage||80)+'% threshold.'});
+  var status=blockers.length?'blocked':(warnings.length?'risk':'ready');
+  return {total:r.length,mand:mand.length,mandMet:mandMet,mandOpen:mandOpen,open:open,gaps:gaps,
+    scored:scored,coverage:coverage,expiring:expiring,expired:expired,docsMissing:docsMissing,
+    blockers:blockers,warnings:warnings,status:status,deadline:d,validD:!!validD};
+}
+
+/* ---------------- presets ---------------- */
+function preset(n){
+  if(n===1){
+    var s=blankState();
+    s.bid={name:'Highways maintenance framework — Lot 2',buyer:'Northgate County Council',ref:'NCC/HW/2026/014',
+      deadline:localDT(addDays(14,12)),qa:isoDate(addDays(5)),site:isoDate(addDays(3)),org:'Marlow Civil Ltd',cur:'GBP',owner:'R. Patel'};
+    s.reqs=[
+      req('2.1','Section 2 — Eligibility','The Contractor must hold a current ISO 9001 certificate covering the services in scope.','mandatory','met','R. Patel','ISO 9001 certificate (QMS)','2028-04-30'),
+      req('2.2','Section 2 — Eligibility','The Contractor must have completed at least three comparable highway maintenance contracts in the last five years, each over £500,000.','mandatory','met','R. Patel','Three contract references',''),
+      req('2.3','Section 2 — Eligibility','The Contractor shall provide evidence of Employer’s Liability insurance of at least £10 million.','mandatory','met','J. Whitmore','EL insurance certificate',''),
+      req('2.4','Section 2 — Eligibility','Tenderers must confirm that none of the exclusion grounds in the tender documents apply.','mandatory','gap','','',''),
+      req('3.1','Section 3 — Method statement','Method statement: mobilisation plan and winter service response times.','scored','draft','A. Okafor','','',20),
+      req('3.2','Section 3 — Method statement','Method statement: approach to planned works and traffic management.','scored','todo','A. Okafor','','',20),
+      req('3.3','Section 3 — Method statement','Social value: how the contract will create local apprenticeship opportunities.','scored','todo','','','',15),
+      req('4.1','Section 4 — Commercial','The pricing schedule must be completed in the Council’s template without alteration to the structure.','mandatory','met','M. Chen','Pricing schedule v3',''),
+      req('4.2','Section 4 — Commercial','The Council will evaluate the price submission on a 60/40 quality-to-price split.','info','na','','',''),
+      req('5.1','Section 5 — Submission','The tender must be submitted through the Council’s e-tendering portal before 12:00 on the closing date; late submissions will be rejected.','mandatory','met','R. Patel','',''),
+      req('5.2','Section 5 — Submission','Tenderers must submit a signed Form of Tender and a completed Non-Collusion Certificate.','mandatory','gap','','',''),
+      req('5.3','Section 5 — Submission','All documents must be submitted as PDF files, each no larger than 20 MB.','mandatory','met','','',''),
+      req('6.1','Section 6 — Contract','The successful Contractor shall pay subcontractors within 30 days of a valid invoice.','mandatory','partial','M. Chen','Subcontractor payment policy',''),
+      req('6.2','Section 6 — Contract','The contract term is four years with an option to extend by two further periods of 12 months.','info','na','','','')
+    ];
+    s.reqs[2].evidence.expires=isoDate(addDays(10));
+    s.docs=[
+      {id:uid(),name:'Form of Tender',required:true,have:true},
+      {id:uid(),name:'Non-Collusion Certificate',required:true,have:false},
+      {id:uid(),name:'Pricing schedule (Council template)',required:true,have:true},
+      {id:uid(),name:'ISO 9001 certificate',required:true,have:true},
+      {id:uid(),name:'Employer’s Liability insurance certificate',required:true,have:true},
+      {id:uid(),name:'Three contract references',required:true,have:true},
+      {id:uid(),name:'Method statement',required:true,have:false}
+    ];
+    s.plan=state.plan; s.license=state.license; s.archive=state.archive||[];
+    return s;
+  }
+  if(n===2){
+    var s2=blankState();
+    s2.bid={name:'Managed IT services — service desk and infrastructure',buyer:'Northgate Health Partnership',ref:'NHP/ICT/2026/031',
+      deadline:localDT(addDays(26,17)),qa:isoDate(addDays(9)),site:'',org:'Marlow Digital Ltd',cur:'GBP',owner:'S. Iqbal'};
+    s2.reqs=[
+      req('1.1','Section 1 — Mandatory','The bidder must hold Cyber Essentials Plus certification on the closing date.','mandatory','met','S. Iqbal','Cyber Essentials Plus','2027-08-01'),
+      req('1.2','Section 1 — Mandatory','The bidder must be able to provide 24/7 service desk cover for clinical systems.','mandatory','met','L. Grant','Service model statement',''),
+      req('1.3','Section 1 — Mandatory','The bidder must confirm NHS Data Security and Protection Toolkit completion.','mandatory','gap','','',''),
+      req('1.4','Section 1 — Mandatory','Bidders must not sub-contract more than 30% of the contract value without written consent.','mandatory','met','','',''),
+      req('2.1','Section 2 — Quality','Service desk staffing model, shift patterns and escalation.','scored','partial','L. Grant','','',25),
+      req('2.2','Section 2 — Quality','Infrastructure monitoring and patch management approach.','scored','met','S. Iqbal','','',25),
+      req('2.3','Section 2 — Quality','Business continuity and disaster recovery plan.','scored','draft','','','',20),
+      req('2.4','Section 2 — Quality','Training and knowledge transfer for in-house staff.','scored','todo','','','',10),
+      req('3.1','Section 3 — Commercial','Pricing must be submitted in the authority’s workbook, in GBP, excluding VAT.','mandatory','met','M. Chen','Pricing workbook v2',''),
+      req('3.2','Section 3 — Commercial','The authority will evaluate 70% quality and 30% price.','info','na','','',''),
+      req('4.1','Section 4 — Submission','All responses must be uploaded through the portal by 17:00 on the closing date.','mandatory','met','S. Iqbal','',''),
+      req('4.2','Section 4 — Submission','Bidders must provide two client references for comparable NHS work.','mandatory','partial','L. Grant','Two NHS references','')
+    ];
+    s2.docs=[
+      {id:uid(),name:'Cyber Essentials Plus certificate',required:true,have:true},
+      {id:uid(),name:'DSP Toolkit submission',required:true,have:false},
+      {id:uid(),name:'Pricing workbook (authority template)',required:true,have:true},
+      {id:uid(),name:'Two NHS client references',required:true,have:true},
+      {id:uid(),name:'Service model statement',required:true,have:true}
+    ];
+    s2.plan=state.plan; s2.license=state.license; s2.archive=state.archive||[];
+    return s2;
+  }
+  var s3=blankState();
+  s3.bid={name:'Office cleaning contract — eastern portfolio',buyer:'Wexford Property Group',ref:'WPG/FM/2026/07',
+    deadline:localDT(addDays(4,10)),qa:isoDate(addDays(-2)),site:isoDate(addDays(-5)),org:'Marlow Facilities Ltd',cur:'GBP',owner:'D. Fenwick'};
+  s3.reqs=[
+    req('1.1','1. Eligibility','The supplier must hold a current public liability insurance policy of at least £5 million.','mandatory','met','D. Fenwick','Public liability certificate','2027-03-31'),
+    req('1.2','1. Eligibility','The supplier must have at least five years’ experience cleaning multi-tenant office buildings.','mandatory','met','D. Fenwick','Contract history',''),
+    req('1.3','1. Eligibility','The supplier must be accredited to ISO 14001 or hold an equivalent environmental certification.','mandatory','gap','','',''),
+    req('1.4','1. Eligibility','All operatives must hold a current DBS check before starting on site.','mandatory','partial','','DBS register',''),
+    req('2.1','2. Service specification','Cleaning specification for daily, weekly and periodic tasks.','scored','met','D. Fenwick','','',30),
+    req('2.2','2. Service specification','Consumables and washroom management approach.','scored','draft','','','',15),
+    req('2.3','2. Service specification','Mobilisation plan for day-one TUPE transfers.','scored','partial','H. Ruiz','','',25),
+    req('3.1','3. Commercial','The pricing schedule must be completed in the buyer’s template; incomplete schedules will be rejected.','mandatory','met','H. Ruiz','Pricing schedule v1',''),
+    req('3.2','3. Commercial','Prices must be fixed for the first 24 months.','mandatory','met','H. Ruiz','','')
+  ];
+  s3.docs=[
+    {id:uid(),name:'Public liability certificate',required:true,have:true},
+    {id:uid(),name:'ISO 14001 certificate',required:true,have:false},
+    {id:uid(),name:'DBS register',required:true,have:true},
+    {id:uid(),name:'Pricing schedule',required:true,have:true}
+  ];
+  s3.plan=state.plan; s3.license=state.license; s3.archive=state.archive||[];
+  return s3;
+}
+function req(ref,section,text,type,status,owner,evName,evExp,weight){
+  return {id:'r'+uid(),ref:ref,section:section,text:text,type:type,weight:weight||weightOf(text),
+    status:status||'todo',owner:owner||'',evidence:{name:evName||'',expires:evExp||''},resp:'',notes:''};
+}
+function localDT(d){var p=function(n){return String(n).padStart(2,'0');};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());}
+
+/* ---------------- render ---------------- */
+function render(){
+  var C=compute(), e=entitlement();
+  $('#bidTitle').textContent=state.bid.name||'Untitled bid';
+  var chip=$('#gateChip');
+  chip.className='chip dot '+C.status;
+  chip.textContent=C.status==='blocked'?'Gate blocked':(C.status==='risk'?'At risk':'Ready to submit');
+  chip.classList.remove('hide');
+  var pc=$('#planChip'); pc.textContent=PLAN_LABEL[e.plan]+(e.expired?' (expired)':''); pc.className='chip plan'+(e.plan==='free'?' free':'');
+  $('#tabCount').textContent=C.total;
+
+  renderSetup(C);
+  renderMatrix(C);
+  renderGate(C);
+  renderExport(C);
+  renderArchive();
+  $$('.tab').forEach(function(t){t.classList.toggle('active',t.dataset.view===state.ui.view);});
+  ['setup','matrix','gate','export','archive'].forEach(function(v){ $('#view-'+v).classList.toggle('hide',state.ui.view!==v); });
+  save();
+}
+
+function renderSetup(C){
+  var b=state.bid;
+  $('#fName').value=b.name||''; $('#fBuyer').value=b.buyer||''; $('#fRef').value=b.ref||'';
+  $('#fDeadline').value=b.deadline||''; $('#fQa').value=b.qa||''; $('#fSite').value=b.site||'';
+  $('#fOrg').value=b.org||''; $('#fCur').value=b.cur||'GBP'; $('#fOwner').value=b.owner||'';
+  $('#fCoverage').value=state.settings.minCoverage;
+  $('#gateMini').innerHTML=gateCardHTML(C,true);
+  $('#docList').innerHTML=docListHTML(state.docs,true);
+}
+
+function gateCardHTML(C,mini){
+  var title=C.status==='blocked'?'Blocked':(C.status==='risk'?'At risk':'Ready to submit');
+  var mandDetail = !C.mand ? 'No mandatory requirement set — check the tender before relying on the gate.'
+    : (C.mandOpen.length? (C.mandOpen.length+' still open: '+C.mandOpen.slice(0,4).map(function(x){return 'cl. '+(x.ref||'?');}).join(', ')+(C.mandOpen.length>4?'…':'')) : 'Every mandatory requirement is met.');
+  var evDetail = !C.expiring.length ? 'No evidence expires before the closing date.'
+    : ('Expires before closing: '+C.expiring.slice(0,4).map(function(x){return 'cl. '+(x.ref||'?')+' ('+fmtD(x.evidence.expires)+')';}).join(', ')+(C.expiring.length>4?'…':''));
+  var docDetail = !state.docs.length ? 'No required-document list yet.'
+    : (C.docsMissing.length? ('Missing: '+C.docsMissing.slice(0,4).map(function(d){return d.name;}).join(', ')+(C.docsMissing.length>4?'…':'')) : 'Every required document is attached.');
+  var items=[];
+  items.push(rule('Mandatory met — '+C.mandMet+' of '+C.mand, C.mand>0&&C.mandOpen.length===0, mandDetail));
+  items.push(rule('Evidence in date', !C.expiring.length, evDetail));
+  items.push(rule('Documents attached — '+(state.docs.length-C.docsMissing.length)+' of '+state.docs.length, !C.docsMissing.length, docDetail));
+  items.push(rule('Scored coverage — '+Math.round(C.coverage*100)+'%', C.coverage*100>=(state.settings.minCoverage||80), 'Your threshold is '+(state.settings.minCoverage||80)+'%. This is a warning, not a block.'));
+  items.push(rule(C.validD?('Closes '+fmtD(state.bid.deadline)):'No closing date', C.validD&&C.deadline>now(), C.validD?(C.deadline>now()?((daysTo(state.bid.deadline)||0)+' days left at '+fmtDT(state.bid.deadline).split('· ')[1]+'.'):'The closing date has passed.'):'Set a closing date in Setup to arm the gate.'));
+  return '<div class="gate '+C.status+'">'+
+    '<div class="verdict"><h3>'+title+'</h3><span class="chip '+C.status+'">'+(C.blockers.length?C.blockers.length+' blocker'+(C.blockers.length>1?'s':''):'No blockers')+'</span></div>'+
+    (mini?'':'<p class="small muted" style="margin:8px 0 0">Computed from this matrix only. It does not read the tender for you or predict your score.</p>')+
+    '<ul>'+items.join('')+'</ul>'+
+  '</div>';
+}
+function rule(label,ok,detail){
+  return '<li><span class="ic '+(ok?'ok':'no')+'">'+(ok?'✓':'!')+'</span><span><b>'+esc(label)+'</b> — '+esc(detail)+'</span></li>';
+}
+
+function docListHTML(docs,editable){
+  if(!docs.length) return '<div class="empty" style="padding:14px"><p class="small" style="margin:0">No required documents yet.</p></div>';
+  return docs.map(function(d){
+    return '<div class="doc '+(d.have?'done':'')+'" data-doc="'+d.id+'">'+
+      '<input type="checkbox" '+(d.have?'checked':'')+(editable?'':' disabled')+'>'+
+      '<span class="nm">'+esc(d.name)+'</span>'+
+      (d.required&&!d.have?'<span class="tag mandatory">Missing</span>':'')+
+      (editable?'<button class="rowdel" data-docdel="'+d.id+'" title="Remove">✕</button>':'')+
+    '</div>';
+  }).join('');
+}
+
+function filteredReqs(C){
+  var f=state.ui.filter, q=(state.ui.search||'').toLowerCase(), r=state.reqs||[];
+  return r.filter(function(x){
+    if(f==='mandatory'&&x.type!=='mandatory') return false;
+    if(f==='open'&&(x.status==='met'||x.status==='na')) return false;
+    if(f==='gap'&&x.status!=='gap') return false;
+    if(f==='expiring'&&!(x.evidence&&x.evidence.expires&&C.validD&&new Date(x.evidence.expires)<C.deadline)) return false;
+    if(q){var hay=(x.ref+' '+x.section+' '+x.text+' '+x.owner+' '+(x.evidence&&x.evidence.name||'')).toLowerCase(); if(hay.indexOf(q)<0) return false;}
+    return true;
+  });
+}
+
+function renderMatrix(C){
+  $('#cAll').textContent=C.total; $('#cMand').textContent=C.mand; $('#cOpen').textContent=C.open.length;
+  $('#cGap').textContent=C.gaps.length; $('#cExp').textContent=C.expiring.length;
+  $$('#filters .fbtn').forEach(function(b){b.classList.toggle('active',b.dataset.f===state.ui.filter);});
+  $('#fSearch').value=state.ui.search||'';
+  var rows=filteredReqs(C);
+  var ban=$('#matrixBanner');
+  if(C.status==='blocked'){
+    ban.innerHTML='<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--red-soft);border:1px solid #EBC9C4;border-radius:12px;padding:11px 14px"><div style="font-size:13px;color:#7C1B12"><b>Gate blocked</b> — '+esc(C.blockers.map(function(b){return b.t;}).join(' '))+'</div><button class="btn sm" data-goto="gate">Review the gate</button></div>';
+  }else if(C.status==='risk'){
+    ban.innerHTML='<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--amber-soft);border:1px solid #EADBBB;border-radius:12px;padding:11px 14px"><div style="font-size:13px;color:#6F4708"><b>At risk</b> — '+esc(C.warnings.map(function(w){return w.t;}).join(' '))+'</div><button class="btn sm" data-goto="gate">See why</button></div>';
+  }else if(C.total){
+    ban.innerHTML='<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--accent-soft);border:1px solid #C9E0D6;border-radius:12px;padding:11px 14px"><div style="font-size:13px;color:#14523F"><b>Ready to submit</b> — every mandatory requirement is met, evidence is in date and documents are attached.</div><button class="btn sm" data-goto="export">Export</button></div>';
+  }else{ ban.innerHTML=''; }
+  var body=$('#mxBody');
+  if(!state.reqs.length){
+    body.innerHTML='';
+    $('#mxEmpty').innerHTML='<div class="empty"><h3>No requirements yet</h3><p>Paste the tender text in <b>Setup</b> and split it, import a table, or load a sample bid to see the matrix working.</p><button class="btn green" data-goto="setup">Go to Setup</button></div>';
+    return;
+  }
+  $('#mxEmpty').innerHTML=rows.length?'':'<div class="empty"><p>No rows match this filter.</p></div>';
+  body.innerHTML=rows.map(function(x){
+    var expBad=C.validD&&x.evidence&&x.evidence.expires&&new Date(x.evidence.expires)<C.deadline;
+    return '<tr data-req="'+x.id+'">'+
+      '<td class="ref">'+esc(x.ref||'—')+'</td>'+
+      '<td class="txt">'+(x.section?'<span class="sec">'+esc(x.section)+'</span>':'')+esc(x.text)+'</td>'+
+      '<td><span class="tag '+x.type+'">'+TYPE[x.type]+'</span>'+(x.weight?'<div class="tiny muted" style="margin-top:3px">'+x.weight+' pts</div>':'')+'</td>'+
+      '<td><select class="st '+x.status+'" data-set="status" aria-label="Status for clause '+(x.ref||'un-numbered')+'">'+Object.keys(STATUS).map(function(k){return '<option value="'+k+'" '+(x.status===k?'selected':'')+'>'+STATUS[k]+'</option>';}).join('')+'</select></td>'+
+      '<td class="td-owner"><input class="cell" data-set="owner" aria-label="Owner for clause '+(x.ref||'un-numbered')+'" value="'+esc(x.owner)+'" placeholder="Owner"></td>'+
+      '<td class="td-ev"><div class="ev"><input class="cell" data-set="evname" aria-label="Evidence for clause '+(x.ref||'un-numbered')+'" value="'+esc(x.evidence&&x.evidence.name||'')+'" placeholder="Certificate / reference">'+
+        '<div class="evdate"><input type="date" data-set="evexp" aria-label="Evidence expiry for clause '+(x.ref||'un-numbered')+'" value="'+esc(x.evidence&&x.evidence.expires||'')+'">'+
+        (expBad?'<span class="expbad">Before closing</span>':'')+'</div></div></td>'+
+      '<td class="td-resp"><input class="cell" data-set="resp" aria-label="Response reference for clause '+(x.ref||'un-numbered')+'" value="'+esc(x.resp)+'" placeholder="§ or file"></td>'+
+      '<td><button class="rowdel" data-del="'+x.id+'" title="Remove row">✕</button></td>'+
+    '</tr>';
+  }).join('');
+}
+
+function renderGate(C){
+  $('#gateMain').innerHTML=gateCardHTML(C,false);
+  var secs={},order=[];
+  (state.reqs||[]).forEach(function(x){
+    var k=x.section||'Unsectioned'; if(!secs[k]){secs[k]={m:0,met:0,total:0,open:0};order.push(k);}
+    secs[k].total++;
+    if(x.type==='mandatory'){secs[k].m++; if(x.status==='met'||x.status==='na') secs[k].met++;}
+    if(x.status!=='met'&&x.status!=='na') secs[k].open++;
+  });
+  $('#sectionTable').innerHTML=order.length?('<table class="mx" style="min-width:0"><thead><tr><th>Section</th><th>Mandatory met</th><th>Open</th><th style="width:34%">Met in section</th></tr></thead><tbody>'+
+    order.map(function(k){var s=secs[k];var done=s.total-s.open;var r=s.total?done/s.total:0;
+      return '<tr><td>'+esc(k)+'</td><td class="mono">'+(s.m?s.met+' / '+s.m:'—')+'</td><td class="mono">'+s.open+'</td>'+
+      '<td style="white-space:nowrap"><span class="mono tiny" style="margin-right:8px">'+done+' / '+s.total+'</span><span class="bar '+(r<1?'red':'')+'" style="display:inline-block;width:60px;vertical-align:middle"><i style="width:'+Math.round(r*100)+'%"></i></span></td></tr>';
+    }).join('')+'</tbody></table>'):'<div class="empty" style="padding:18px"><p class="small" style="margin:0">No sections yet.</p></div>';
+
+  var ev=(state.reqs||[]).filter(function(x){return x.evidence&&x.evidence.name;});
+  $('#evidenceTable').innerHTML=ev.length?('<table class="mx" style="min-width:0"><thead><tr><th>Evidence</th><th>Clause</th><th>Expires</th><th>State</th></tr></thead><tbody>'+
+    ev.map(function(x){var bad=C.validD&&x.evidence.expires&&new Date(x.evidence.expires)<C.deadline;
+      return '<tr><td>'+esc(x.evidence.name)+'</td><td class="mono">'+esc(x.ref||'—')+'</td><td class="mono">'+(x.evidence.expires?fmtD(x.evidence.expires):'no expiry')+'</td>'+
+      '<td>'+(bad?'<span class="tag mandatory">Before closing</span>':'<span class="tag info">In date</span>')+'</td></tr>';}).join('')+'</tbody></table>')
+    :'<div class="empty" style="padding:18px"><p class="small" style="margin:0">No evidence recorded yet. Add a certificate or reference to a row in the Matrix.</p></div>';
+
+  $('#docListGate').innerHTML=docListHTML(state.docs,false);
+  var have=(state.docs||[]).filter(function(d){return d.have;}).length;
+  $('#docCount').textContent=have+' / '+(state.docs||[]).length;
+
+  var d=state.bid.deadline?new Date(state.bid.deadline):null, dd=d&&!isNaN(d)?daysTo(state.bid.deadline):null;
+  $('#deadlineBox').innerHTML= state.bid.deadline?
+    ('<div class="tile" style="border:0;padding:0"><div class="k">Closes</div><div class="v" style="font-size:19px">'+fmtDT(state.bid.deadline)+'</div>'+
+     '<div class="d">'+(dd>=0?(dd+' days left · '+fmtD(state.bid.qa)+' for questions'):'Passed')+'</div></div>'+
+     (dd!==null&&dd<7?'<p class="small" style="color:var(--amber);margin:10px 0 0">Less than a week left. Export the readiness summary and fix every blocker before the portal closes.</p>':''))
+    :'<p class="small muted" style="margin:0">No closing date set. Add one in Setup — the gate uses it for evidence expiry and urgency.</p>';
+
+  var dq=C.blockers.length?C.blockers.map(function(b){return '<div style="display:flex;gap:8px;margin-bottom:8px"><span class="ic no" style="flex:0 0 18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">!</span><span>'+esc(b.t)+'</span></div>';}).join('')
+    :'<p style="margin:0;color:var(--accent);font-weight:600">Nothing in the matrix would disqualify this bid.</p>';
+  $('#dqList').innerHTML=dq+(C.warnings.length?'<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line-2)">'+C.warnings.map(function(w){return '<div class="small" style="color:var(--amber);margin-bottom:6px">'+esc(w.t)+'</div>';}).join('')+'</div>':'');
+}
+
+function renderExport(C){
+  var L=limits();
+  $('#csvLock').classList.toggle('hide',L.csv); $('#packLock').classList.toggle('hide',L.pack);
+  $('#btnCsv').disabled=!L.csv; $('#btnPack').disabled=!L.pack;
+  $('#wmNote1').textContent=L.watermark?'Free preview is watermarked':'Clean A4 PDF';
+  $('#exportPlan').textContent=PLAN_LABEL[entitlement().plan];
+  $('#wmNote2').textContent=L.watermark?'Free preview is watermarked':'Clean A4 PDF';
+  var items=[
+    {t:'Every mandatory requirement is Met', ok:!C.mandOpen.length, d:C.mand?C.mandMet+' of '+C.mand+' met':'no mandatory rows'},
+    {t:'No evidence expires before closing', ok:!C.expiring.length, d:C.expiring.length?C.expiring.length+' expiring':'in date'},
+    {t:'Every required document is attached', ok:!C.docsMissing.length, d:(state.docs.length-C.docsMissing.length)+' of '+state.docs.length},
+    {t:'Scored coverage reaches '+(state.settings.minCoverage||80)+'%', ok:C.coverage*100>=(state.settings.minCoverage||80), d:Math.round(C.coverage*100)+'% weighted'},
+    {t:'Closing date set and ahead', ok:C.validD&&C.deadline>now(), d:C.validD?fmtDT(state.bid.deadline):'not set'}
+  ];
+  $('#exportChecks').innerHTML='<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px">'+items.map(function(i){
+    return '<li style="display:flex;gap:10px;align-items:flex-start;font-size:13.5px"><span class="ic '+(i.ok?'ok':'no')+'">'+(i.ok?'✓':'!')+'</span><span><b>'+esc(i.t)+'</b> <span class="muted">— '+esc(i.d)+'</span></span></li>';
+  }).join('')+'</ul>';
+}
+
+function renderArchive(){
+  var L=limits();
+  $('#archCount').textContent=(state.archive||[]).length+' saved';
+  $('#archLock').classList.toggle('hide',L.archive>0);
+  $('#btnArchiveSave').disabled=!(L.archive>(state.archive||[]).length);
+  $('#archList').innerHTML=(state.archive||[]).length?state.archive.map(function(a){
+    return '<div class="it"><span class="nm">'+esc(a.name)+'</span><span class="dt">'+fmtD(a.savedAt)+'</span>'+
+      '<button class="btn sm" data-archload="'+a.id+'">Open</button><button class="rowdel" data-archdel="'+a.id+'">✕</button></div>';
+  }).join(''):'<div class="empty" style="padding:16px"><p class="small" style="margin:0">Nothing saved yet.</p></div>';
+  var e=entitlement();
+  $('#planBox').innerHTML=
+    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div><div class="eyebrow">Current plan</div><div style="font-size:19px;font-weight:700;margin-top:3px">'+PLAN_LABEL[e.plan]+(e.expired?' (expired)':'')+'</div></div>'+
+    (e.plan!=='free'?'<button class="btn sm" id="btnDowngrade">Switch to free</button>':'<button class="btn green sm" id="btnUpgrade">See plans</button>')+'</div>'+
+    '<table class="mx" style="min-width:0"><tbody>'+
+      rowT('Live bid','1')+rowT('Requirements',limits().reqs===Infinity?'Unlimited':'up to 20')+
+      rowT('CSV export',limits().csv?'Included':'—')+rowT('Submission pack',limits().pack?'Included':'—')+
+      rowT('Watermark on PDF',limits().watermark?'Yes':'No')+rowT('Saved bids',limits().archive===Infinity?'Unlimited':limits().archive)+
+    '</tbody></table>'+
+    '<p class="hint">Licence keys: paste the key from your Polar or Gumroad receipt. In this static build the key unlocks the browser it is entered in; a deployed Worker verifies it server-side.</p>';
+}
+function rowT(k,v){return '<tr><td style="width:60%">'+esc(k)+'</td><td class="mono">'+esc(v)+'</td></tr>';}
+
+/* ---------------- bound UI ---------------- */
+function bindField(id,key){
+  var el=$(id); el.addEventListener('change',function(){
+    state.bid[key]=el.value; render();
+  });
+}
+['#fName|name','#fBuyer|buyer','#fRef|ref','#fDeadline|deadline','#fQa|qa','#fSite|site','#fOrg|org','#fCur|cur','#fOwner|owner'].forEach(function(p){
+  var parts=p.split('|'); bindField(parts[0],parts[1]);
+});
+$('#fCoverage').addEventListener('change',function(){var v=parseInt(this.value,10);state.settings.minCoverage=isNaN(v)?80:Math.max(0,Math.min(100,v));render();});
+
+$$('.tab').forEach(function(t){t.addEventListener('click',function(){state.ui.view=t.dataset.view;render();window.scrollTo({top:0});});});
+document.addEventListener('click',function(ev){
+  var g=ev.target.closest('[data-goto]'); if(g){state.ui.view=g.dataset.goto;render();return;}
+  var f=ev.target.closest('#filters .fbtn'); if(f){state.ui.filter=f.dataset.f;render();return;}
+  var p=ev.target.closest('[data-print]'); if(p){printSheet(p.dataset.print);return;}
+  var c=ev.target.closest('[data-csv]'); if(c){downloadCsv();return;}
+  var pk=ev.target.closest('[data-pack]'); if(pk){downloadPack();return;}
+  var pi=ev.target.closest('[data-pack-import]'); if(pi){$('#packFile').click();return;}
+  var pr=ev.target.closest('[data-preset]'); if(pr){confirmReplace(function(){loadPreset(parseInt(pr.dataset.preset,10));});return;}
+  var dd=ev.target.closest('[data-del]'); if(dd){state.reqs=state.reqs.filter(function(x){return x.id!==dd.dataset.del;});render();return;}
+  var dcd=ev.target.closest('[data-docdel]'); if(dcd){state.docs=state.docs.filter(function(d){return d.id!==dcd.dataset.docdel;});render();return;}
+  var al=ev.target.closest('[data-archload]'); if(al){openArchived(al.dataset.archload);return;}
+  var ad=ev.target.closest('[data-archdel]'); if(ad){state.archive=state.archive.filter(function(a){return a.id!==ad.dataset.archdel;});render();return;}
+  if(ev.target.id==='btnUpgrade'){openCheckout('pro_monthly');return;}
+  if(ev.target.id==='btnDowngrade'){state.plan='free';state.license=null;render();toast('Plan set to Free in this browser.');return;}
+});
+
+$('#fSearch').addEventListener('input',function(){state.ui.search=this.value;var C=compute();renderMatrix(C);});
+$('#btnAddReq').addEventListener('click',function(){
+  var L=limits();
+  if(state.reqs.length>=L.reqs) return paywall('requirements');
+  state.reqs.push({id:'r'+uid(),ref:'',section:'',text:'New requirement',type:'mandatory',weight:0,status:'todo',owner:'',evidence:{name:'',expires:''},resp:'',notes:''});
+  state.ui.filter='all'; render();
+});
+$('#mxBody').addEventListener('change',function(ev){
+  var t=ev.target, tr=t.closest('tr[data-req]'); if(!tr) return;
+  var r=state.reqs.filter(function(x){return x.id===tr.dataset.req;})[0]; if(!r) return;
+  var k=t.dataset.set;
+  if(k==='status') r.status=t.value;
+  else if(k==='owner') r.owner=t.value;
+  else if(k==='resp') r.resp=t.value;
+  else if(k==='evname'){r.evidence=r.evidence||{};r.evidence.name=t.value;}
+  else if(k==='evexp'){r.evidence=r.evidence||{};r.evidence.expires=t.value;}
+  render();
+});
+$('#mxBody').addEventListener('input',function(ev){
+  var t=ev.target, tr=t.closest('tr[data-req]'); if(!tr||t.tagName!=='INPUT') return;
+  var r=state.reqs.filter(function(x){return x.id===tr.dataset.req;})[0]; if(!r) return;
+  if(t.dataset.set==='owner') r.owner=t.value;
+  else if(t.dataset.set==='resp') r.resp=t.value;
+  else if(t.dataset.set==='evname'){r.evidence=r.evidence||{};r.evidence.name=t.value;}
+  else if(t.dataset.set==='evexp'){r.evidence=r.evidence||{};r.evidence.expires=t.value;}
+  save();
+});
+$('#docList').addEventListener('change',function(ev){
+  var cb=ev.target.closest('input[type=checkbox]'); if(!cb) return;
+  var row=cb.closest('[data-doc]'); var d=state.docs.filter(function(x){return x.id===row.dataset.doc;})[0];
+  if(d){d.have=cb.checked;render();}
+});
+$('#btnAddDoc').addEventListener('click',function(){
+  var v=$('#fDoc').value.trim(); if(!v) return;
+  state.docs.push({id:uid(),name:v,required:true,have:false}); $('#fDoc').value=''; render();
+});
+$('#fDoc').addEventListener('keydown',function(e){if(e.key==='Enter'){$('#btnAddDoc').click();}});
+
+$('#btnSplit').addEventListener('click',function(){
+  var txt=$('#fPaste').value; if(!txt.trim()){toast('Paste some tender text first.');return;}
+  var rows=parseRequirements(txt);
+  if(!rows.length){toast('No requirements found — try one requirement per line.');return;}
+  var L=limits(), room=L.reqs-state.reqs.length;
+  if(room<=0) return paywall('requirements');
+  var take=rows.slice(0,room);
+  state.reqs=state.reqs.concat(take);
+  $('#splitInfo').textContent=take.length+' captured'+(rows.length>take.length?' · '+(rows.length-take.length)+' left out (plan limit)':'');
+  $('#fPaste').value=''; state.ui.view='matrix'; state.ui.filter='all';
+  render(); toast(take.length+' requirement'+(take.length>1?'s':'')+' captured.');
+});
+$('#btnDemoText').addEventListener('click',function(){
+  $('#fPaste').value=[
+    'Section 2 — Eligibility',
+    '2.1 The Contractor must hold a current ISO 9001 certificate covering the services in scope.',
+    '2.2 The Contractor shall provide evidence of Employer’s Liability insurance of at least £10 million.',
+    '2.3 Tenderers must confirm that none of the exclusion grounds apply.',
+    'Section 3 — Quality',
+    '3.1 Method statement: mobilisation plan and winter service response times. (20 points)',
+    '3.2 Social value: local apprenticeship opportunities. (15 points)',
+    '4.1 The pricing schedule must be completed in the Council’s template.',
+    '5.1 The tender must be submitted through the portal before 12:00; late submissions will be rejected.'
+  ].join('\n');
+  toast('Sample text loaded — press “Split into requirements”.');
+});
+$('#btnTsv').addEventListener('click',function(){
+  openDialog('Import a table',
+    '<p>Paste rows copied from Excel, Sheets or the buyer’s template. The first row must be a header.</p>'+
+    '<p class="mono tiny" style="background:var(--grey-soft);padding:8px;border-radius:6px;overflow:auto">clause\tsection\trequirement\ttype\tweight\tstatus\towner</p>'+
+    '<textarea id="tsvBox" rows="7" placeholder="2.1\tEligibility\tThe Contractor must hold ISO 9001\tmandatory\t\tmet\tR. Patel"></textarea>'+
+    '<p class="hint">Recognised columns: clause/ref, section, requirement/text, type, weight/points, status, owner, evidence.</p>',
+    [{label:'Cancel',cls:'ghost',fn:closeDialog},{label:'Import',cls:'green',fn:function(){
+      var res=parseTsv($('#tsvBox').value);
+      if(res.error){toast(res.error);return;}
+      var L=limits(), room=L.reqs-state.reqs.length;
+      if(room<=0){closeDialog();paywall('requirements');return;}
+      var take=res.rows.slice(0,room);
+      state.reqs=state.reqs.concat(take); closeDialog(); state.ui.view='matrix'; render();
+      toast(take.length+' row'+(take.length>1?'s':'')+' imported.');
+    }}]);
+});
+
+function loadPreset(n){
+  var p=preset(n);
+  state.bid=p.bid; state.reqs=p.reqs; state.docs=p.docs;
+  state.settings.minCoverage=80; state.ui.view='matrix'; state.ui.filter='all'; state.ui.search='';
+  render(); toast('Sample bid loaded — 14 requirements, 3 blockers.');
+}
+function confirmReplace(fn){
+  if(!state.reqs.length) return fn();
+  openDialog('Replace this bid?',
+    '<p>Loading a sample replaces the bid held in this browser. It is saved locally only — export a submission pack or save it to the archive first if you need the current one.</p>',
+    [{label:'Cancel',cls:'ghost',fn:closeDialog},{label:'Load sample',cls:'green',fn:function(){closeDialog();fn();}}]);
+}
+$('#btnOpenSample').addEventListener('click',function(){confirmReplace(function(){loadPreset(1);});});
+$('#btnArchiveSave').addEventListener('click',function(){
+  var L=limits(); if(!(L.archive>(state.archive||[]).length)) return paywall('archive');
+  state.archive.unshift({id:uid(),name:state.bid.name||'Untitled bid',savedAt:now().toISOString(),
+    data:{bid:state.bid,reqs:state.reqs,docs:state.docs,settings:state.settings}});
+  render(); toast('Bid saved to the archive.');
+});
+function openArchived(id){
+  var a=(state.archive||[]).filter(function(x){return x.id===id;})[0]; if(!a) return;
+  state.bid=a.data.bid; state.reqs=a.data.reqs; state.docs=a.data.docs; state.settings=a.data.settings||state.settings;
+  state.ui.view='matrix'; render(); toast('Opened “'+a.name+'”.');
+}
+
+/* ---------------- paywall / dialogs ---------------- */
+function openDialog(title,body,actions){
+  $('#dlgTitle').textContent=title;
+  $('#dlgBody').innerHTML=body;
+  var f=$('#dlgFoot'); f.innerHTML='';
+  (actions||[{label:'Close',cls:'primary',fn:closeDialog}]).forEach(function(a){
+    var b=document.createElement('button'); b.className='btn '+(a.cls||''); b.textContent=a.label;
+    b.addEventListener('click',a.fn); f.appendChild(b);
+  });
+  if(!$('#dlg').open) $('#dlg').showModal();
+}
+function closeDialog(){ if($('#dlg').open) $('#dlg').close(); }
+$('#dlg').addEventListener('click',function(e){ if(e.target===$('#dlg')) closeDialog(); });
+
+function paywall(what){
+  var map={requirements:['Requirement limit reached','The Free plan holds 20 requirements in one bid. A Bid Pass ($29, one bid, charged once) or Pro ($19/month) removes the limit.'],
+    archive:['Archive limit reached','Free keeps no saved bids. A Bid Pass saves one copy; Pro saves unlimited bids in this browser.'],
+    csv:['CSV export is a paid feature','A Bid Pass or Pro unlocks the CSV and the submission pack.'],
+    pack:['Submission pack is a paid feature','A Bid Pass or Pro unlocks the pack so a colleague can open this bid in their own browser.']};
+  var m=map[what]||['Paid feature',''];
+  openDialog(m[0],'<p>'+esc(m[1])+'</p>'+priceSummary(),
+    [{label:'Not now',cls:'ghost',fn:closeDialog},{label:'See plans',cls:'green',fn:function(){closeDialog();openCheckout('pass');}}]);
+}
+
+var CHECKOUT={
+  polar:{pass:'',pro_monthly:'',pro_yearly:''},
+  gumroad:{pass:''},
+  payhip:{pass:''}
+};
+function priceSummary(){
+  return '<ul><li><b>Bid Pass — $29 once.</b> One bid, unlimited requirements, clean PDF, CSV and submission pack, 90 days.</li>'+
+         '<li><b>Pro — $19/month or $190/year.</b> Unlimited bids and requirements, evidence expiry watch, clean exports.</li>'+
+         '<li><b>Free — $0.</b> One bid, 20 requirements, watermarked PDF.</li>'+
+         '<li>7-day money-back guarantee, no reason asked.</li></ul>';
+}
+function openCheckout(kind){
+  var body='<p><b>Bid Pass — $29, charged once.</b> It does not renew. You get one bid with unlimited requirements, clean A4 exports, CSV, the submission pack and 90 days of editing.</p>'+
+    '<p class="small muted">Card payments and receipts are handled by Polar as merchant of record (or Gumroad/Payhip if you buy there). Prices in USD; taxes are calculated at checkout. 7-day money-back guarantee.</p>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">'+
+      '<button class="btn primary" data-buy="polar">Polar — $29</button>'+
+      '<button class="btn" data-buy="gumroad">Gumroad — $29</button>'+
+      '<button class="btn" data-buy="payhip">Payhip — $29</button>'+
+    '</div>'+
+    '<p class="small">Subscribe instead: <b>$19/month</b> or <b>$190/year</b> (Pro). <button class="btn sm" data-buy="pro_monthly">Pro monthly</button></p>'+
+    '<p class="hint">If checkout is not connected yet, the button shows how to reserve a place by email — nothing is charged here.</p>';
+  openDialog('Unlock the workbench',body,[{label:'Close',cls:'ghost',fn:closeDialog}]);
+}
+document.addEventListener('click',function(ev){
+  var b=ev.target.closest('[data-buy]'); if(!b) return;
+  var k=b.dataset.buy;
+  var url=(k==='pro_monthly'||k==='pro_yearly')?CHECKOUT.polar[k]:(k==='gumroad'?CHECKOUT.gumroad.pass:k==='payhip'?CHECKOUT.payhip.pass:CHECKOUT.polar.pass);
+  if(url){window.open(url,'_blank','noopener');return;}
+  openDialog('Checkout not connected yet',
+    '<p>The '+esc(k==='gumroad'?'Gumroad':k==='payhip'?'Payhip':'Polar')+' checkout link has not been pasted into <span class="mono">CHECKOUT</span> in this build yet.</p>'+
+    '<p>To reserve a Bid Pass or ask a question, email <b>bridgeco31@gmail.com</b> with the bid name. You will get the payment link and a licence key — nothing is charged until you pay.</p>',
+    [{label:'Close',cls:'ghost',fn:closeDialog},{label:'Email to reserve',cls:'primary',fn:function(){window.location.href='mailto:bridgeco31@gmail.com?subject='+encodeURIComponent('TenderGate Bid Pass')+'&body='+encodeURIComponent('Bid: '+(state.bid.name||'')+'\nName:\nOrganisation:');}}]);
+});
+
+$('#btnLicense').addEventListener('click',function(){
+  openDialog('Licence key',
+    '<p>Paste the key from your Polar or Gumroad receipt. It unlocks this browser.</p>'+
+    '<input type="text" id="licBox" placeholder="TG-PASS-XXXX-XXXX" value="'+(state.license?esc(state.license.key):'')+'">'+
+    '<p class="hint">Bid Pass keys start with TG-PASS (90 days). Pro keys start with TG-PRO (annual). A deployed Worker verifies keys against Polar; this static build checks the format only.</p>',
+    [{label:'Cancel',cls:'ghost',fn:closeDialog},{label:'Unlock',cls:'green',fn:function(){
+      var k=$('#licBox').value.trim().toUpperCase();
+      if(!/^TG-(PASS|PRO)-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(k)){toast('That does not look like a TenderGate key.');return;}
+      var exp=new Date(); if(k.indexOf('TG-PRO')===0){exp.setFullYear(exp.getFullYear()+1);state.plan='pro';} else {exp.setDate(exp.getDate()+90);state.plan='pass';}
+      state.license={key:k,startedAt:now().toISOString(),expiresAt:exp.toISOString()};
+      closeDialog(); render(); toast('Unlocked until '+fmtD(state.license.expiresAt)+'.');
+    }}]);
+});
+
+/* ---------------- exports ---------------- */
+function sheetHeader(kind){
+  var b=state.bid;
+  return '<div class="hd"><div><div class="t">'+(kind==='matrix'?'Compliance matrix':'Readiness summary')+'</div>'+
+    '<div class="m">'+esc(b.name||'Untitled bid')+(b.ref?' · '+esc(b.ref):'')+'</div></div>'+
+    '<div class="r">TenderGate · COREBRIDGE<br>Generated '+fmtD(now().toISOString())+'<br>'+esc(b.org||'')+'</div></div>'+
+    '<div class="meta">'+
+      metaBox('Buyer',b.buyer||'—')+metaBox('Closing',fmtDT(b.deadline))+metaBox('Owner',b.owner||'—')+metaBox('Currency',b.cur||'GBP')+
+    '</div>';
+}
+function metaBox(k,v){return '<div><div class="k">'+esc(k)+'</div><div class="v">'+esc(v)+'</div></div>';}
+
+function buildSheet(kind){
+  var C=compute(), L=limits();
+  var html='';
+  if(kind==='matrix'){
+    html='<div class="sheet print-matrix">'+(L.watermark?'<div class="wm">TENDERGATE FREE — WATERMARKED PREVIEW</div>':'')+sheetHeader('matrix')+
+      '<div class="strip"><span><b>Gate:</b> '+C.status.toUpperCase()+'</span><span><b>Mandatory:</b> '+C.mandMet+' of '+C.mand+' met</span><span><b>Scored coverage:</b> '+Math.round(C.coverage*100)+'%</span><span><b>Blockers:</b> '+C.blockers.length+'</span></div>'+
+      '<table><thead><tr><th style="width:7%">Clause</th><th style="width:7%">Type</th><th>Requirement</th><th style="width:8%">Status</th><th style="width:11%">Owner</th><th style="width:15%">Evidence</th><th style="width:8%">Resp. ref</th></tr></thead><tbody>'+
+      state.reqs.map(function(x){
+        return '<tr class="'+(x.type==='mandatory'?'mand':'')+'"><td>'+esc(x.ref||'—')+'</td><td class="tp">'+TYPE[x.type]+'</td>'+
+        '<td>'+esc(x.text)+(x.section?'<div style="color:#7C848E;font-size:8px;margin-top:1px">'+esc(x.section)+'</div>':'')+'</td>'+
+        '<td class="st '+x.status+'">'+STATUS[x.status]+'</td><td>'+esc(x.owner||'—')+'</td>'+
+        '<td>'+esc((x.evidence&&x.evidence.name)||'—')+(x.evidence&&x.evidence.expires?'<div style="color:#7C848E;font-size:8px">expires '+fmtD(x.evidence.expires)+'</div>':'')+'</td>'+
+        '<td>'+esc(x.resp||'—')+'</td></tr>';
+      }).join('')+'</tbody></table>'+
+      '<div class="ft"><span>'+C.total+' requirements · '+C.mand+' mandatory · '+C.mandMet+' met · gate: '+C.status.toUpperCase()+'</span><span>Operated by COREBRIDGE · bridgeco31@gmail.com · not legal advice</span></div></div>';
+  }else{
+    var ruleRows=[
+      ['Mandatory requirements met', C.mand ? C.mandMet+' of '+C.mand : 'none set', (C.mand&&C.mandOpen.length===0)?'PASS':'FAIL'],
+      ['Evidence in date', C.expiring.length? C.expiring.length+' expire before closing' : 'no evidence expires before closing', C.expiring.length?'FAIL':'PASS'],
+      ['Required documents attached', (state.docs.length-C.docsMissing.length)+' of '+state.docs.length, C.docsMissing.length?'FAIL':'PASS'],
+      ['Scored coverage', Math.round(C.coverage*100)+'% against '+(state.settings.minCoverage||80)+'% threshold', (C.coverage*100>=(state.settings.minCoverage||80))?'PASS':'WARN'],
+      ['Closing date', C.validD?fmtDT(state.bid.deadline):'not set', (C.validD&&C.deadline>now())?'PASS':'FAIL']
+    ];
+    html='<div class="sheet print-summary summary">'+(L.watermark?'<div class="wm">TENDERGATE FREE — WATERMARKED PREVIEW</div>':'')+sheetHeader('summary')+
+      '<div class="gatebox"><div class="v">Gate: '+(C.status==='blocked'?'BLOCKED':C.status==='risk'?'AT RISK':'READY TO SUBMIT')+'</div>'+
+      '<div style="font-size:9.5px;color:#5C6470;margin-top:2px">'+C.mandMet+' of '+C.mand+' mandatory met · '+Math.round(C.coverage*100)+'% weighted scored coverage · '+(state.docs.length-C.docsMissing.length)+' of '+state.docs.length+' documents attached</div></div>'+
+      '<table><thead><tr><th style="width:32%">Gate rule</th><th style="width:48%">This bid</th><th style="width:20%">Result</th></tr></thead><tbody>'+
+      ruleRows.map(function(r){return '<tr><td>'+r[0]+'</td><td>'+esc(r[1])+'</td><td style="font-weight:700;color:'+(r[2]==='PASS'?'#17624F':(r[2]==='WARN'?'#87580F':'#A32217'))+'">'+r[2]+'</td></tr>';}).join('')+
+      '</tbody></table>'+
+      '<div style="font-size:10px;font-weight:700;margin:10px 0 3px">Blockers</div>'+
+      (C.blockers.length?'<ul>'+C.blockers.map(function(b){return '<li>'+esc(b.t)+'</li>';}).join('')+'</ul>':'<p style="font-size:9.5px">None. Every hard rule passes.</p>')+
+      '<div style="font-size:10px;font-weight:700;margin:10px 0 3px">Open requirements</div>'+
+      '<table><thead><tr><th>Clause</th><th>Requirement</th><th>Type</th><th>Status</th><th>Owner</th></tr></thead><tbody>'+
+      (C.open.length?C.open.map(function(x){return '<tr><td>'+esc(x.ref||'—')+'</td><td>'+esc(x.text.slice(0,140))+'</td><td>'+TYPE[x.type]+'</td><td>'+STATUS[x.status]+'</td><td>'+esc(x.owner||'—')+'</td></tr>';}).join(''):'<tr><td colspan="5">None.</td></tr>')+
+      '</tbody></table>'+
+      '<div style="font-size:10px;font-weight:700;margin:10px 0 3px">Required documents</div>'+
+      '<div class="docs">'+(state.docs.length?state.docs.map(function(d){return '<span class="'+(d.have?'':'no')+'">'+(d.have?'✓':'✗')+' '+esc(d.name)+'</span>';}).join(''):'<span>No required-document list.</span>')+'</div>'+
+      '<div class="sig"><div>Bid owner — name and date</div><div>Reviewer — name and date</div></div>'+
+      '<div class="ft"><span>This is a record of what was entered in TenderGate, not a guarantee of compliance.</span><span>Operated by COREBRIDGE · bridgeco31@gmail.com</span></div></div>';
+  }
+  return html;
+}
+function printSheet(kind){
+  $('#printRoot').innerHTML=buildSheet(kind);
+  window.print();
+}
+
+function csvCell(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}
+function downloadCsv(){
+  var L=limits(); if(!L.csv){paywall('csv');return;}
+  var head=['clause','section','requirement','type','weight','status','owner','evidence','evidence_expiry','response_ref','notes'];
+  var lines=[head.join(',')];
+  state.reqs.forEach(function(x){
+    lines.push([x.ref,x.section,x.text,x.type,x.weight||'',STATUS[x.status],x.owner,(x.evidence&&x.evidence.name)||'',(x.evidence&&x.evidence.expires)||'',x.resp,x.notes].map(csvCell).join(','));
+  });
+  var blob=new Blob([lines.join('\n')],{type:'text/csv;charset=utf-8'});
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='tendergate-matrix-'+(state.bid.ref||'bid').replace(/[^A-Za-z0-9._-]+/g,'-')+'-'+isoDate(now())+'.csv';
+  document.body.appendChild(a); a.click(); a.remove(); toast('CSV downloaded.');
+}
+function downloadPack(){
+  var L=limits(); if(!L.pack){paywall('pack');return;}
+  var data={app:'tendergate',v:1,exportedAt:now().toISOString(),bid:state.bid,reqs:state.reqs,docs:state.docs,settings:state.settings};
+  var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='tendergate-pack-'+(state.bid.ref||'bid').replace(/[^A-Za-z0-9._-]+/g,'-')+'.json';
+  document.body.appendChild(a); a.click(); a.remove(); toast('Submission pack exported.');
+}
+$('#packFile').addEventListener('change',function(e){
+  var f=e.target.files&&e.target.files[0]; if(!f) return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    try{
+      var o=JSON.parse(rd.result);
+      if(!o||!o.bid||!Array.isArray(o.reqs)) throw new Error('not a TenderGate pack');
+      state.bid=o.bid; state.reqs=o.reqs; state.docs=o.docs||[]; state.settings=o.settings||state.settings;
+      state.ui.view='matrix'; render(); toast('Pack imported: '+o.reqs.length+' requirements.');
+    }catch(err){ toast('That file is not a TenderGate pack.'); }
+  };
+  rd.readAsText(f); e.target.value='';
+});
+
+/* ---------------- toast ---------------- */
+var tT=null;
+function toast(msg){var t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(tT);tT=setTimeout(function(){t.classList.remove('show');},2600);}
+
+/* ---------------- boot ---------------- */
+function boot(){
+  var q=new URLSearchParams(location.search);
+  var had=load();
+  if(q.get('reset')==='1'){ state=blankState(); localStorage.removeItem(STORE); had=false; }
+  var sample=q.get('sample'); var pre=q.get('preset');
+  if(sample||pre){
+    var p=preset(parseInt(pre||sample,10)||1);
+    state.bid=p.bid; state.reqs=p.reqs; state.docs=p.docs; state.settings.minCoverage=80;
+    state.ui.view='matrix'; had=true;
+  }
+  render();
+  if(!had && !state.reqs.length) state.ui.view='setup';
+}
+window.TG={state:state,compute:compute,parse:parseRequirements,print:printSheet,buildSheet:buildSheet,downloadCsv:downloadCsv,downloadPack:downloadPack,loadPreset:loadPreset,version:'1.0'};
+boot();
+})();
+</script>
+</body>
+</html>
