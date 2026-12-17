@@ -617,24 +617,53 @@ var state=blankState();
 function load(){
   try{var raw=localStorage.getItem(STORE); if(!raw) return false; var o=JSON.parse(raw); if(!o||!o.bid) return false;
     state=Object.assign(blankState(),o); state.settings=Object.assign({minCoverage:80},o.settings||{});
-    state.ui=Object.assign({view:'setup',filter:'all',search:''},o.ui||{}); return true;
+    state.ui=Object.assign({view:'setup',filter:'all',search:''},o.ui||{});
+    state.plan=(licenceLive(state.license)?(state.license.kind==='pro'?'pro':'pass'):'free');
+    /* a key that no longer checks out is dropped: an edited state file cannot keep it */
+    if(state.license&&!keyChecksumOk(state.license.key)) state.license=null;
+    return true;
   }catch(e){return false;}
 }
 var saveT=null;
 function save(){ clearTimeout(saveT); saveT=setTimeout(function(){ try{localStorage.setItem(STORE,JSON.stringify(state));}catch(e){toast('Could not save: browser storage is full or blocked.');} },120); }
 
 /* ---------------- entitlement ---------------- */
+/* Licence key — TG-<TIER>-<BODY>-<SIG>, TIER = PASS | PRO.
+   The same rule is written in worker/src/index.ts (issuing keys) and in
+   qa/mint_test_key.py (the readable reference). All three have to agree. */
+/* Where a key is checked.
+   ''      -> static mode: the checksum below decides, in this browser.
+   a URL   -> server mode: POST {key} and wait for {valid:true,plan,expiresAt}.
+   With it set, a key the seller does not know is refused whatever it looks like. */
+var LICENSE_VERIFY_URL='';
+var LIC_ALPHABET='0123456789ABCDEFGHJKMNPQRSTVWXYZ';   /* Crockford base32: no I, L, O, U */
+var LIC_SALT='COREBRIDGE/TENDERGATE/v1';
+var LIC_TIERS={PASS:'pass',PRO:'pro'};
+var KEYRE=/^TG-(PASS|PRO)-([0-9A-Z]{4})-([0-9A-Z]{4})$/;
+var PASS_DAYS=90, PRO_DAYS=365;
+var CRCT=(function(){var t=new Array(256),c,n,k;for(n=0;n<256;n++){c=n;for(k=0;k<8;k++){c=(c&1)?((0xEDB88320^(c>>>1))>>>0):(c>>>1);}t[n]=c>>>0;}return t;})();
+function crc32(str){var s=unescape(encodeURIComponent(str)),c=0xFFFFFFFF;for(var i=0;i<s.length;i++){c=(CRCT[(c^s.charCodeAt(i))&0xFF]^(c>>>8))>>>0;}return (c^0xFFFFFFFF)>>>0;}
+function fnv1a(str){var s=unescape(encodeURIComponent(str)),h=0x811C9DC5;for(var i=0;i<s.length;i++){h=(h^s.charCodeAt(i))>>>0;h=Math.imul(h,0x01000193)>>>0;}return h>>>0;}
+function keySig(tier,body){var m=LIC_SALT+'|'+tier+'|'+body;var h=(crc32(m)^fnv1a(m))>>>0;return [15,10,5,0].map(function(sh){return LIC_ALPHABET[(h>>>sh)&31];}).join('');}
+function keyShape(key){return KEYRE.exec(String(key||'').toUpperCase());}
+function keyChecksumOk(key){var m=keyShape(key);return !!m&&keySig(m[1],m[2])===m[3];}
+/* Five wrong keys from this browser buy a one-minute pause. A static page is not a
+   vault; this stops a script trying a thousand strings a second. */
+var LIC_FAIL='tg_lic_fail';
+function licFails(){try{return JSON.parse(localStorage.getItem(LIC_FAIL)||'{}')||{};}catch(e){return {};}}
+function licBlocked(){var f=licFails();return (f.n||0)>=5&&(Date.now()-(f.t||0))<60000;}
+function licFail(){var f=licFails();f.n=(f.n||0)+1;f.t=Date.now();try{localStorage.setItem(LIC_FAIL,JSON.stringify(f));}catch(e){}}
+function licClear(){try{localStorage.removeItem(LIC_FAIL);}catch(e){}}
+function licenceLive(lic){
+  if(!lic||!lic.key) return false;
+  if(lic.verified!=='server'&&!keyChecksumOk(lic.key)) return false;
+  if(lic.expiresAt&&new Date(lic.expiresAt)<=now()) return false;
+  return true;
+}
 function entitlement(){
   var lic=state.license;
-  if(state.plan==='pro'){
-    if(lic&&lic.expiresAt&&new Date(lic.expiresAt)<now()) return {plan:'free',expired:true};
-    return {plan:'pro'};
-  }
-  if(state.plan==='pass'){
-    if(!lic||!lic.expiresAt) return {plan:'free'};
-    if(new Date(lic.expiresAt)<now()) return {plan:'free',expired:true};
-    return {plan:'pass'};
-  }
+  if(licenceLive(lic)) return {plan:lic.kind==='pro'?'pro':'pass'};
+  if(lic&&lic.expiresAt&&new Date(lic.expiresAt)<=now()) return {plan:'free',expired:true};
   return {plan:'free'};
 }
 function isPaid(){return entitlement().plan!=='free';}
@@ -840,6 +869,7 @@ function localDT(d){var p=function(n){return String(n).padStart(2,'0');};return 
 /* ---------------- render ---------------- */
 function render(){
   var C=compute(), e=entitlement();
+  state.plan=e.plan;
   $('#bidTitle').textContent=state.bid.name||'Untitled bid';
   var chip=$('#gateChip');
   chip.className='chip dot '+C.status;
@@ -1029,8 +1059,7 @@ function renderArchive(){
       rowT('CSV export',limits().csv?'Included':'—')+rowT('Submission pack',limits().pack?'Included':'—')+
       rowT('Watermark on PDF',limits().watermark?'Yes':'No')+rowT('Saved bids',limits().archive===Infinity?'Unlimited':limits().archive)+
     '</tbody></table>'+
-    '<p class="hint">Licence keys: paste the key from your Polar or Gumroad receipt. In this static build the key unlocks the browser it is entered in; a deployed Worker verifies it server-side.</p>';
-}
+    '<p class="hint">Licence keys: paste the key from your Polar or Gumroad receipt. In this static build the key unlocks the browser it is entered in; a deployed Worker verifies it server-side.</p>';}
 function rowT(k,v){return '<tr><td style="width:60%">'+esc(k)+'</td><td class="mono">'+esc(v)+'</td></tr>';}
 
 /* ---------------- bound UI ---------------- */
@@ -1226,18 +1255,60 @@ document.addEventListener('click',function(ev){
 });
 
 $('#btnLicense').addEventListener('click',function(){
+  var lic=state.license;
   openDialog('Licence key',
     '<p>Paste the key from your Polar or Gumroad receipt. It unlocks this browser.</p>'+
-    '<input type="text" id="licBox" placeholder="TG-PASS-XXXX-XXXX" value="'+(state.license?esc(state.license.key):'')+'">'+
-    '<p class="hint">Bid Pass keys start with TG-PASS (90 days). Pro keys start with TG-PRO (annual). A deployed Worker verifies keys against Polar; this static build checks the format only.</p>',
+    '<input type="text" id="licBox" placeholder="TG-PASS-XXXX-XXXX" autocomplete="off" spellcheck="false" value="'+(lic?esc(lic.key):'')+'">'+
+    '<p class="hint" id="licMsg">'+(lic
+      ?('This browser holds '+esc(lic.key)+' · '+(lic.verified==='server'?'checked with the seller':'checked here against its checksum')+(lic.expiresAt?' · until '+fmtD(lic.expiresAt):'')+'<br>')
+      :'')+
+      (LICENSE_VERIFY_URL
+        ?'The key is checked with the seller before anything turns on.'
+        :'Bid Pass keys (TG-PASS) cover 90 days and one bid; Pro keys (TG-PRO) cover a year. This build has no server, so a key is checked here against its own checksum: that keeps out a typo or a made-up string, not somebody who reads the source.')+'</p>'+
+    '<p class="hint">Five wrong keys in a minute pause further tries in this browser.</p>',
     [{label:'Cancel',cls:'ghost',fn:closeDialog},{label:'Unlock',cls:'green',fn:function(){
-      var k=$('#licBox').value.trim().toUpperCase();
-      if(!/^TG-(PASS|PRO)-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(k)){toast('That does not look like a TenderGate key.');return;}
-      var exp=new Date(); if(k.indexOf('TG-PRO')===0){exp.setFullYear(exp.getFullYear()+1);state.plan='pro';} else {exp.setDate(exp.getDate()+90);state.plan='pass';}
-      state.license={key:k,startedAt:now().toISOString(),expiresAt:exp.toISOString()};
-      closeDialog(); render(); toast('Unlocked until '+fmtD(state.license.expiresAt)+'.');
+      if(licBlocked()){toast('Too many wrong keys from this browser. Wait a minute, then try again.');return;}
+      var k=$('#licBox').value.toUpperCase().replace(/[^A-Z0-9-]/g,'');
+      $('#licBox').value=k;
+      var m=keyShape(k);
+      if(!m){licFail();toast('That is not the shape of a TenderGate key (TG-PASS-XXXX-XXXX).');return;}
+      if(!keyChecksumOk(k)){licFail();toast('That key does not check out. One wrong character is enough — copy it again from the receipt.');return;}
+      var kind=LIC_TIERS[m[1]];
+      if(!LICENSE_VERIFY_URL){activateLicence(k,kind,'checksum');return;}
+      var btn=this,msg=$('#licMsg');
+      if(btn) btn.disabled=true;
+      if(msg) msg.textContent='Checking with the seller…';
+      fetch(LICENSE_VERIFY_URL,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:k})})
+        .then(function(r){return r.json().then(function(j){return {ok:r.ok,body:j||{}};},function(){return {ok:false,body:{}};});})
+        .then(function(res){
+          if(btn) btn.disabled=false;
+          var b=res.body||{};
+          if(res.ok&&b.valid){
+            var plan=String(b.plan||'').toLowerCase();
+            activateLicence(k,(plan==='pro'||plan==='pass')?plan:kind,'server',b.expiresAt);
+          }else{
+            licFail();
+            if(msg) msg.textContent=b.message||'The seller has no record of that key. Nothing was turned on.';
+            toast('The licence server did not accept that key.');
+          }
+        })
+        .catch(function(){
+          if(btn) btn.disabled=false;
+          if(msg) msg.textContent='Could not reach the licence server, so nothing was turned on. Try again when you are online, or write to bridgeco31@gmail.com.';
+          toast('Licence server unreachable — nothing changed.');
+        });
     }}]);
 });
+function activateLicence(key,kind,verified,serverExpiry){
+  var exp=new Date();
+  if(serverExpiry){ exp=new Date(serverExpiry); }
+  else if(kind==='pro'){ exp.setDate(exp.getDate()+PRO_DAYS); }
+  else { exp.setDate(exp.getDate()+PASS_DAYS); }
+  state.license={key:String(key).toUpperCase(),kind:kind==='pro'?'pro':'pass',verified:verified==='server'?'server':'checksum',startedAt:now().toISOString(),expiresAt:exp.toISOString()};
+  state.plan=kind==='pro'?'pro':'pass';
+  licClear();
+  closeDialog(); render(); toast('Unlocked until '+fmtD(state.license.expiresAt)+'.');
+}
 
 /* ---------------- exports ---------------- */
 function sheetHeader(kind){
@@ -1351,7 +1422,9 @@ function boot(){
   render();
   if(!had && !state.reqs.length) state.ui.view='setup';
 }
-window.TG={state:state,compute:compute,parse:parseRequirements,print:printSheet,buildSheet:buildSheet,downloadCsv:downloadCsv,downloadPack:downloadPack,loadPreset:loadPreset,version:'1.0'};
+window.TG={state:state,compute:compute,parse:parseRequirements,print:printSheet,buildSheet:buildSheet,downloadCsv:downloadCsv,downloadPack:downloadPack,loadPreset:loadPreset,version:'1.0',
+  licence:{sig:keySig,valid:keyChecksumOk,shape:function(k){return !!keyShape(k);},
+    setVerifyUrl:function(u){LICENSE_VERIFY_URL=String(u||'');render();},verifyUrl:function(){return LICENSE_VERIFY_URL;}}};
 boot();
 })();
 </script>
