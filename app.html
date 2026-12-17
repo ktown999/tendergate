@@ -1292,7 +1292,7 @@ function renderArchive(){
       rowT('CSV export',limits().csv?'Included':'—')+rowT('Submission pack',limits().pack?'Included':'—')+
       rowT('Watermark on PDF',limits().watermark?'Yes':'No')+rowT('Saved bids',limits().archive===Infinity?'Unlimited':limits().archive)+
     '</tbody></table>'+
-    '<p class="hint">Licence keys: paste the key from your Polar or Gumroad receipt. In this static build the key unlocks the browser it is entered in; a deployed Worker verifies it server-side.</p>';}
+    '<p class="hint">Licence keys: paste the key from your Polar receipt. In this static build the key unlocks the browser it is entered in; a deployed Worker verifies it server-side.</p>';}
 function rowT(k,v){return '<tr><td style="width:60%">'+esc(k)+'</td><td class="mono">'+esc(v)+'</td></tr>';}
 
 /* ---------------- bound UI ---------------- */
@@ -1454,12 +1454,10 @@ function paywall(what){
 }
 
 var CHECKOUT={
-  polar:{pass:'https://buy.polar.sh/polar_cl_estKlRHumFZKiSBbgWMoAoiptqjdlZpqU4Kgo48ccmT',pro_monthly:'https://buy.polar.sh/polar_cl_BJqGTOd3MKg6d4DMuUYHl646V6vGdPEbkrngZ1AFSSt',pro_yearly:'https://buy.polar.sh/polar_cl_HgvOc4BRNZwycf1MemHlIajkQM46a6B3V13NS0XNpaJ'},  /* all three Polar slots are live (checked 18 Dec 2026): Bid Pass $29 once, Pro $19/mo, Pro $190/yr */
-  gumroad:{pass:''},
-  payhip:{pass:''}
+  polar:{pass:'https://buy.polar.sh/polar_cl_estKlRHumFZKiSBbgWMoAoiptqjdlZpqU4Kgo48ccmT',pro_monthly:'https://buy.polar.sh/polar_cl_BJqGTOd3MKg6d4DMuUYHl646V6vGdPEbkrngZ1AFSSt',pro_yearly:'https://buy.polar.sh/polar_cl_HgvOc4BRNZwycf1MemHlIajkQM46a6B3V13NS0XNpaJ'}  /* all three Polar slots are live (checked 18 Dec 2026): Bid Pass $29 once, Pro $19/mo, Pro $190/yr */
 };
 function checkoutLive(provider,kind){
-  var url=provider==='polar'?CHECKOUT.polar[kind||'pass']:(provider==='gumroad'?CHECKOUT.gumroad.pass:CHECKOUT.payhip.pass);
+  var url=CHECKOUT.polar[kind||'pass'];
   return !!(url&&/^https:\/\//.test(url));
 }
 function priceSummary(){
@@ -1470,25 +1468,23 @@ function priceSummary(){
 }
 function openCheckout(kind){
   var body='<p><b>Bid Pass — $29, charged once.</b> It does not renew. You get one bid with unlimited requirements, clean A4 exports, CSV, the submission pack and 90 days of editing.</p>'+
-    '<p class="small muted">Card payments and receipts are handled by Polar as merchant of record (or Gumroad/Payhip if you buy there). Prices in USD; taxes are calculated at checkout. 7-day money-back guarantee.</p>'+
+    '<p class="small muted">Card payments and receipts are handled by Polar as merchant of record. Prices in USD; taxes are calculated at checkout. 7-day money-back guarantee.</p>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">'+
       '<button class="btn primary" data-buy="polar">Polar — $29</button>'+
-      '<button class="btn" data-buy="gumroad">Gumroad — $29</button>'+
-      '<button class="btn" data-buy="payhip">Payhip — $29</button>'+
     '</div>'+
     '<p class="small">Subscribe instead: <b>$19/month</b> or <b>$190/year</b> (Pro). <button class="btn sm" data-buy="pro_monthly">Pro monthly — $19</button> <button class="btn sm" data-buy="pro_yearly">Pro yearly — $190</button></p>'+
     '<p class="hint">'+(checkoutLive('polar','pass')
       ?'Card checkout is live: the Polar button opens the secure $29 checkout in a new tab. Your licence key arrives by email; paste it under Licence here.'
-      :'If checkout is not connected yet, the button shows how to reserve a place by email — nothing is charged here.')+'</p>';
+      :'If the Polar button does not open, email bridgeco31@gmail.com with the bid name and you will get a payment link — nothing is charged here.')+'</p>';
   openDialog('Unlock the workbench',body,[{label:'Close',cls:'ghost',fn:closeDialog}]);
 }
 document.addEventListener('click',function(ev){
   var b=ev.target.closest('[data-buy]'); if(!b) return;
   var k=b.dataset.buy;
-  var url=(k==='pro_monthly'||k==='pro_yearly')?CHECKOUT.polar[k]:(k==='gumroad'?CHECKOUT.gumroad.pass:k==='payhip'?CHECKOUT.payhip.pass:CHECKOUT.polar.pass);
+  var url=(k==='pro_monthly'||k==='pro_yearly')?CHECKOUT.polar[k]:CHECKOUT.polar.pass;
   if(url){window.open(url,'_blank','noopener');return;}
-  openDialog('Checkout not connected yet',
-    '<p>The '+esc(k==='gumroad'?'Gumroad':k==='payhip'?'Payhip':'Polar')+' checkout link has not been pasted into <span class="mono">CHECKOUT</span> in this build yet.</p>'+
+  openDialog('Email us and we will send a payment link',
+    '<p>The card checkout could not be opened in this browser.</p>'+
     '<p>To reserve a Bid Pass or ask a question, email <b>bridgeco31@gmail.com</b> with the bid name. You will get the payment link and a licence key — nothing is charged until you pay.</p>',
     [{label:'Close',cls:'ghost',fn:closeDialog},{label:'Email to reserve',cls:'primary',fn:function(){window.location.href='mailto:bridgeco31@gmail.com?subject='+encodeURIComponent('TenderGate Bid Pass')+'&body='+encodeURIComponent('Bid: '+(state.bid.name||'')+'\nName:\nOrganisation:');}}]);
 });
@@ -1496,7 +1492,7 @@ document.addEventListener('click',function(ev){
 $('#btnLicense').addEventListener('click',function(){
   var lic=state.license;
   openDialog('Licence key',
-    '<p>Paste the key from your Polar or Gumroad receipt. It unlocks this browser.</p>'+
+    '<p>Paste the key from your Polar receipt. It unlocks this browser.</p>'+
     '<input type="text" id="licBox" placeholder="TG-PASS-XXXX-XXXX" autocomplete="off" spellcheck="false" value="'+(lic?esc(lic.key):'')+'">'+
     '<p class="hint" id="licMsg">'+(lic
       ?('This browser holds '+esc(lic.key)+' · '+(lic.verified==='server'?'checked with the seller':'checked here against its checksum')+(lic.expiresAt?' · until '+fmtD(lic.expiresAt):'')+'<br>')

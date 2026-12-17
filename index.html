@@ -666,7 +666,6 @@ dialog::backdrop{background:rgba(16,23,32,.44)}
 
     <div class="assure">
       <span><b>Polar</b> is the merchant of record: cards, tax receipts and refunds.</span>
-      <span>Also sold on <b>Gumroad</b> and <b>Payhip</b>.</span>
       <span><b>7 days, no reason asked</b> — reply to the receipt.</span>
       <span>Prices may change; existing subscribers keep their price.</span>
     </div>
@@ -693,7 +692,7 @@ dialog::backdrop{background:rgba(16,23,32,.44)}
       <details><summary>Can two people work on the same bid?</summary><div class="a"><p>Yes, by file: the submission pack carries the whole bid — requirements, owners, evidence and gate — and opens in a colleague’s browser with no account. It is a handoff, not real-time co-editing; if two people edit the same file at the same time, you will have two files to reconcile.</p></div></details>
       <details><summary>Will the buyer accept this matrix format?</summary><div class="a"><p>Where the tender supplies its own compliance matrix or response template, use theirs and keep TenderGate as the internal gate — the CSV export is built to be pasted into a buyer’s workbook. Where the tender has no template, the A4 landscape matrix is a clean attachment: clause, requirement, type, status, owner, evidence, response reference.</p></div></details>
       <details><summary>Do you give legal, procurement or bid-writing advice?</summary><div class="a"><p>No. TenderGate is a record-keeping and workflow tool. It records what you entered and applies the five rules above. It is not legal advice, it does not guarantee compliance, and it does not predict whether you will win.</p></div></details>
-      <details><summary>How do refunds and cancellation work?</summary><div class="a"><p>7-day money-back guarantee on the Bid Pass and on the first month of Pro: reply to the Polar (or Gumroad/Payhip) receipt, no reason asked; card refunds usually appear in 5–10 business days. Pro can be cancelled from the receipt link at any time and stays active until the end of the paid period.</p></div></details>
+      <details><summary>How do refunds and cancellation work?</summary><div class="a"><p>7-day money-back guarantee on the Bid Pass and on the first month of Pro: reply to your Polar receipt, no reason asked; card refunds usually appear in 5–10 business days. Pro can be cancelled from the receipt link at any time and stays active until the end of the paid period.</p></div></details>
       <details><summary>Does it work offline?</summary><div class="a"><p>Yes. Once the page is loaded it needs no network: useful on a site visit, on a locked-down client laptop, or on a train. Your data stays in that browser profile, so export a pack before you clear site data.</p></div></details>
     </div>
   </div>
@@ -746,7 +745,7 @@ dialog::backdrop{background:rgba(16,23,32,.44)}
 (function(){
 "use strict";
 var $=function(s){return document.querySelector(s);};
-var CHECKOUT={polar:{pass:'https://buy.polar.sh/polar_cl_estKlRHumFZKiSBbgWMoAoiptqjdlZpqU4Kgo48ccmT',pro_monthly:'https://buy.polar.sh/polar_cl_BJqGTOd3MKg6d4DMuUYHl646V6vGdPEbkrngZ1AFSSt',pro_yearly:'https://buy.polar.sh/polar_cl_HgvOc4BRNZwycf1MemHlIajkQM46a6B3V13NS0XNpaJ'},gumroad:{pass:''},payhip:{pass:''}};  /* all three Polar slots are live (checked 18 Dec 2026): Bid Pass $29 one-time, Pro $19/mo, Pro $190/yr */
+var CHECKOUT={polar:{pass:'https://buy.polar.sh/polar_cl_estKlRHumFZKiSBbgWMoAoiptqjdlZpqU4Kgo48ccmT',pro_monthly:'https://buy.polar.sh/polar_cl_BJqGTOd3MKg6d4DMuUYHl646V6vGdPEbkrngZ1AFSSt',pro_yearly:'https://buy.polar.sh/polar_cl_HgvOc4BRNZwycf1MemHlIajkQM46a6B3V13NS0XNpaJ'}};  /* all three Polar slots are live (checked 18 Dec 2026): Bid Pass $29 one-time, Pro $19/mo, Pro $190/yr */
 
 var MAND=/\b(must|shall|mandatory|required|will be rejected|pass\/fail|minimum (?:requirement|standard|level)|compulsory|non-negotiable|is a condition|failure to)\b/i;
 var SCORED=/\b(scored|score|marks|points|weight(?:ed|ing)?|evaluat\w*|graded|quality criterion|assessment|sub-criteria)\b/i;
@@ -789,7 +788,7 @@ renderDemo();
 
 /* checkout */
 function checkoutLive(provider,kind){
-  var url=provider==='polar'?CHECKOUT.polar[kind||'pass']:(provider==='gumroad'?CHECKOUT.gumroad.pass:CHECKOUT.payhip.pass);
+  var url=CHECKOUT.polar[kind||'pass'];
   return !!(url&&/^https:\/\//.test(url));
 }
 function priceList(){
@@ -818,11 +817,9 @@ document.addEventListener('click',function(ev){
     openDialog('Bid Pass — $29, charged once',
       '<p><b>One bid. Unlimited requirements. Clean A4 matrix and readiness summary, CSV, submission pack, 90 days.</b> It does not renew, and nothing is charged until you complete checkout.</p>'+
       priceList()+
-      '<p class="small muted">Pay by card through Polar — the merchant of record handles tax receipts and refunds, and the licence key arrives with the receipt. The Gumroad and Payhip buttons stay here for when those shops open.</p>',
+      '<p class="small muted">Pay by card through Polar — the merchant of record handles tax receipts and refunds, and the licence key arrives with the receipt.</p>',
       [{label:'Close',cls:'ghost',fn:closeDialog},
-       {label:'Polar — $29',cls:'green',fn:function(){go('polar','pass');}},
-       {label:'Gumroad',cls:'primary',fn:function(){go('gumroad','pass');}},
-       {label:'Payhip',cls:'primary',fn:function(){go('payhip','pass');}}]);
+       {label:'Polar — $29',cls:'green',fn:function(){go('polar','pass');}}]);
   }else{
     openDialog('Pro — $19/month or $190/year',
       '<p><b>Unlimited bids, unlimited requirements, saved archive, evidence expiry watch, clean exports.</b> Cancel any time from the receipt; keep access until the end of the paid period.</p>'+
@@ -833,12 +830,12 @@ document.addEventListener('click',function(ev){
   }
 });
 function go(provider,kind){
-  var url=provider==='polar'?CHECKOUT.polar[kind]:(provider==='gumroad'?CHECKOUT.gumroad.pass:CHECKOUT.payhip.pass);
+  var url=CHECKOUT.polar[kind];
   if(url){ window.open(url,'_blank','noopener'); return; }
   var pro=(kind==='pro_monthly'||kind==='pro_yearly');
   var what=pro?'Pro subscription':'Bid Pass';
-  openDialog('Checkout not connected yet',
-    '<p>The '+esc(provider==='gumroad'?'Gumroad':provider==='payhip'?'Payhip':'Polar')+' '+esc(what)+' checkout link has not been pasted into this build yet.</p>'+
+  openDialog('Email us and we will send a payment link',
+    '<p>The card checkout could not be opened in this browser.</p>'+
     '<p>Email <b>bridgeco31@gmail.com</b> with “'+esc(what)+'” and the bid name. You will get the payment link and a licence key — nothing is charged until you pay.</p>',
     [{label:'Close',cls:'ghost',fn:closeDialog},
      {label:'Email to reserve',cls:'green',fn:function(){location.href='mailto:bridgeco31@gmail.com?subject='+encodeURIComponent('TenderGate '+what)+'&body='+encodeURIComponent(what+' for:\nName:\nOrganisation:');}}]);
