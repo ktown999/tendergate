@@ -513,7 +513,7 @@ dialog::backdrop{background:rgba(16,23,32,.44)}
 (function(){
 "use strict";
 var $=function(s){return document.querySelector(s);};
-var CHECKOUT={polar:{pass:'https://buy.polar.sh/polar_cl_estKlRHumFZKiSBbgWMoAoiptqjdlZpqU4Kgo48ccmT',pro_monthly:'https://buy.polar.sh/polar_cl_BJqGTOd3MKg6d4DMuUYHl646V6vGdPEbkrngZ1AFSSt',pro_yearly:'https://buy.polar.sh/polar_cl_HgvOc4BRNZwycf1MemHlIajkQM46a6B3V13NS0XNpaJ'},gumroad:{pass:''},payhip:{pass:''}};
+var CHECKOUT={polar:{pass:'https://buy.polar.sh/polar_cl_estKlRHumFZKiSBbgWMoAoiptqjdlZpqU4Kgo48ccmT',pro_monthly:'https://buy.polar.sh/polar_cl_BJqGTOd3MKg6d4DMuUYHl646V6vGdPEbkrngZ1AFSSt',pro_yearly:'https://buy.polar.sh/polar_cl_HgvOc4BRNZwycf1MemHlIajkQM46a6B3V13NS0XNpaJ'},gumroad:{pass:''},payhip:{pass:''}};  /* all three Polar slots are live (checked 18 Dec 2026): Bid Pass $29 one-time, Pro $19/mo, Pro $190/yr */
 
 var MAND=/\b(must|shall|mandatory|required|will be rejected|pass\/fail|minimum (?:requirement|standard|level)|compulsory|non-negotiable|is a condition|failure to)\b/i;
 var SCORED=/\b(scored|score|marks|points|weight(?:ed|ing)?|evaluat\w*|graded|quality criterion|assessment|sub-criteria)\b/i;
@@ -555,11 +555,16 @@ $('#demoText').addEventListener('input',renderDemo);
 renderDemo();
 
 /* checkout */
+function checkoutLive(provider,kind){
+  var url=provider==='polar'?CHECKOUT.polar[kind||'pass']:(provider==='gumroad'?CHECKOUT.gumroad.pass:CHECKOUT.payhip.pass);
+  return !!(url&&/^https:\/\//.test(url));
+}
 function priceList(){
+  var live=checkoutLive('polar','pass');
   return '<ul><li><b>Bid Pass — $29 once.</b> One bid, unlimited requirements, clean exports, CSV, submission pack, 90 days. Does not renew.</li>'+
     '<li><b>Pro — $19/month or $190/year.</b> Unlimited bids, archive, evidence expiry watch.</li>'+
     '<li><b>Free — $0.</b> One bid, 20 requirements, watermarked PDF.</li>'+
-    '<li>7-day money-back guarantee, no reason asked. Polar is the merchant of record.</li></ul>';
+    '<li>7-day money-back guarantee, no reason asked. Polar is the merchant of record.'+(live?' Card checkout is live now.':' Card checkout opens as soon as the link is connected.')+'</li></ul>';
 }
 function openDialog(title,body,actions){
   $('#dlgTitle').textContent=title; $('#dlgBody').innerHTML=body;
@@ -580,7 +585,7 @@ document.addEventListener('click',function(ev){
     openDialog('Bid Pass — $29, charged once',
       '<p><b>One bid. Unlimited requirements. Clean A4 matrix and readiness summary, CSV, submission pack, 90 days.</b> It does not renew, and nothing is charged until you complete checkout.</p>'+
       priceList()+
-      '<p class="small muted">Pay by card through Polar (merchant of record, tax receipts, refunds) or buy the same pass on Gumroad or Payhip. After payment you receive a licence key by email: paste it in the workbench under <b>Licence</b>.</p>',
+      '<p class="small muted">Pay by card through Polar — the merchant of record handles tax receipts and refunds, and the licence key arrives with the receipt. The Gumroad and Payhip buttons stay here for when those shops open.</p>',
       [{label:'Close',cls:'ghost',fn:closeDialog},
        {label:'Polar — $29',cls:'green',fn:function(){go('polar','pass');}},
        {label:'Gumroad',cls:'primary',fn:function(){go('gumroad','pass');}},
@@ -597,16 +602,38 @@ document.addEventListener('click',function(ev){
 function go(provider,kind){
   var url=provider==='polar'?CHECKOUT.polar[kind]:(provider==='gumroad'?CHECKOUT.gumroad.pass:CHECKOUT.payhip.pass);
   if(url){ window.open(url,'_blank','noopener'); return; }
+  var pro=(kind==='pro_monthly'||kind==='pro_yearly');
+  var what=pro?'Pro subscription':'Bid Pass';
   openDialog('Checkout not connected yet',
-    '<p>The '+esc(provider==='gumroad'?'Gumroad':provider==='payhip'?'Payhip':'Polar')+' checkout link has not been pasted into this build yet.</p>'+
-    '<p>Email <b>bridgeco31@gmail.com</b> with “Bid Pass” and the bid name. You will get the payment link and a licence key — nothing is charged until you pay.</p>',
+    '<p>The '+esc(provider==='gumroad'?'Gumroad':provider==='payhip'?'Payhip':'Polar')+' '+esc(what)+' checkout link has not been pasted into this build yet.</p>'+
+    '<p>Email <b>bridgeco31@gmail.com</b> with “'+esc(what)+'” and the bid name. You will get the payment link and a licence key — nothing is charged until you pay.</p>',
     [{label:'Close',cls:'ghost',fn:closeDialog},
-     {label:'Email to reserve',cls:'green',fn:function(){location.href='mailto:bridgeco31@gmail.com?subject='+encodeURIComponent('TenderGate Bid Pass')+'&body='+encodeURIComponent('Bid Pass for:\nName:\nOrganisation:');}}]);
+     {label:'Email to reserve',cls:'green',fn:function(){location.href='mailto:bridgeco31@gmail.com?subject='+encodeURIComponent('TenderGate '+what)+'&body='+encodeURIComponent(what+' for:\nName:\nOrganisation:');}}]);
+}
+
+/* back from Polar checkout: the product's success URL is
+   https://ktown999.github.io/tendergate/?checkout_id={CHECKOUT_ID} */
+function fromCheckout(){
+  var q=new URLSearchParams(location.search);
+  var id=q.get('checkout_id')||q.get('checkoutId')||'';
+  if(!id) return;
+  var st=(q.get('checkout_status')||'').toLowerCase();
+  var done=!st||/succeed|paid|complete|confirm/.test(st);
+  openDialog(done?'Thank you — your licence key is next':'Checkout not completed',
+    (done
+      ?'<p>You are back from Polar checkout. Polar emails the receipt to the address you paid with, and your TenderGate licence key (<span class="mono">TG-PASS-…</span> for a Bid Pass, <span class="mono">TG-PRO-…</span> for Pro) goes to the same address — usually within a few minutes.</p>'+
+       '<p><b>Next:</b> open the workbench, choose <b>Licence</b> and paste the key. A Bid Pass covers one bid for 90 days; Pro covers a year.</p>'
+      :'<p>Polar did not complete the payment, so nothing was charged. You can start the checkout again from the price buttons, or email <b>bridgeco31@gmail.com</b> if the card was refused.</p>')+
+    '<p class="small muted">Checkout ID <span class="mono">'+esc(id)+'</span>. If the key has not arrived in ten minutes, write to <b>bridgeco31@gmail.com</b> with that ID. 7-day money-back guarantee, no reason asked.</p>',
+    [{label:'Open the workbench',cls:'green',fn:function(){location.href='app.html';}},
+     {label:'Close',cls:'ghost',fn:closeDialog}]);
+  try{ history.replaceState(null,'',location.pathname); }catch(e){}
 }
 var tT=null;
 function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(function(){t.classList.remove('show');},2400);}
 $('#yr').textContent=new Date().getFullYear();
-window.TG={parse:parse};
+window.TG={parse:parse,checkout:CHECKOUT,checkoutLive:checkoutLive};
+fromCheckout();
 })();
 </script>
 </body>

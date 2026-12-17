@@ -1221,10 +1221,14 @@ function paywall(what){
 }
 
 var CHECKOUT={
-  polar:{pass:'https://buy.polar.sh/polar_cl_estKlRHumFZKiSBbgWMoAoiptqjdlZpqU4Kgo48ccmT',pro_monthly:'https://buy.polar.sh/polar_cl_BJqGTOd3MKg6d4DMuUYHl646V6vGdPEbkrngZ1AFSSt',pro_yearly:'https://buy.polar.sh/polar_cl_HgvOc4BRNZwycf1MemHlIajkQM46a6B3V13NS0XNpaJ'},
+  polar:{pass:'https://buy.polar.sh/polar_cl_estKlRHumFZKiSBbgWMoAoiptqjdlZpqU4Kgo48ccmT',pro_monthly:'https://buy.polar.sh/polar_cl_BJqGTOd3MKg6d4DMuUYHl646V6vGdPEbkrngZ1AFSSt',pro_yearly:'https://buy.polar.sh/polar_cl_HgvOc4BRNZwycf1MemHlIajkQM46a6B3V13NS0XNpaJ'},  /* all three Polar slots are live (checked 18 Dec 2026): Bid Pass $29 once, Pro $19/mo, Pro $190/yr */
   gumroad:{pass:''},
   payhip:{pass:''}
 };
+function checkoutLive(provider,kind){
+  var url=provider==='polar'?CHECKOUT.polar[kind||'pass']:(provider==='gumroad'?CHECKOUT.gumroad.pass:CHECKOUT.payhip.pass);
+  return !!(url&&/^https:\/\//.test(url));
+}
 function priceSummary(){
   return '<ul><li><b>Bid Pass — $29 once.</b> One bid, unlimited requirements, clean PDF, CSV and submission pack, 90 days.</li>'+
          '<li><b>Pro — $19/month or $190/year.</b> Unlimited bids and requirements, evidence expiry watch, clean exports.</li>'+
@@ -1239,8 +1243,10 @@ function openCheckout(kind){
       '<button class="btn" data-buy="gumroad">Gumroad — $29</button>'+
       '<button class="btn" data-buy="payhip">Payhip — $29</button>'+
     '</div>'+
-    '<p class="small">Subscribe instead: <b>$19/month</b> or <b>$190/year</b> (Pro). <button class="btn sm" data-buy="pro_monthly">Pro monthly</button></p>'+
-    '<p class="hint">If checkout is not connected yet, the button shows how to reserve a place by email — nothing is charged here.</p>';
+    '<p class="small">Subscribe instead: <b>$19/month</b> or <b>$190/year</b> (Pro). <button class="btn sm" data-buy="pro_monthly">Pro monthly — $19</button> <button class="btn sm" data-buy="pro_yearly">Pro yearly — $190</button></p>'+
+    '<p class="hint">'+(checkoutLive('polar','pass')
+      ?'Card checkout is live: the Polar button opens the secure $29 checkout in a new tab. Your licence key arrives by email; paste it under Licence here.'
+      :'If checkout is not connected yet, the button shows how to reserve a place by email — nothing is charged here.')+'</p>';
   openDialog('Unlock the workbench',body,[{label:'Close',cls:'ghost',fn:closeDialog}]);
 }
 document.addEventListener('click',function(ev){
@@ -1421,8 +1427,25 @@ function boot(){
   }
   render();
   if(!had && !state.reqs.length) state.ui.view='setup';
+  fromCheckout(q);
 }
-window.TG={state:state,compute:compute,parse:parseRequirements,print:printSheet,buildSheet:buildSheet,downloadCsv:downloadCsv,downloadPack:downloadPack,loadPreset:loadPreset,version:'1.0',
+/* back from Polar checkout (success URL .../{slug}/?checkout_id={CHECKOUT_ID}) */
+function fromCheckout(q){
+  var id=q.get('checkout_id')||q.get('checkoutId')||'';
+  if(!id) return;
+  var st=(q.get('checkout_status')||'').toLowerCase();
+  var done=!st||/succeed|paid|complete|confirm/.test(st);
+  openDialog(done?'Thank you — paste your licence key':'Checkout not completed',
+    (done
+      ?'<p>You are back from Polar checkout. The receipt and your TenderGate licence key (<span class="mono">TG-PASS-…</span> for a Bid Pass, <span class="mono">TG-PRO-…</span> for Pro) go to the address you paid with — usually within a few minutes.</p>'+
+       '<p><b>Next:</b> press <b>Enter licence</b>, paste the key, and the Bid Pass or Pro plan turns on in this browser.</p>'
+      :'<p>Polar did not complete the payment, so nothing was charged. Start the checkout again from the plan buttons, or email <b>bridgeco31@gmail.com</b> if the card was refused.</p>')+
+    '<p class="hint">Checkout ID <span class="mono">'+esc(id)+'</span>. Nothing in your inbox after ten minutes? Write to <b>bridgeco31@gmail.com</b> with that ID. 7-day money-back guarantee, no reason asked.</p>',
+    [{label:'Enter licence',cls:'green',fn:function(){closeDialog();$('#btnLicense').click();}},
+     {label:'Later',cls:'ghost',fn:closeDialog}]);
+  try{ history.replaceState(null,'',location.pathname); }catch(e){}
+}
+window.TG={state:state,compute:compute,parse:parseRequirements,print:printSheet,buildSheet:buildSheet,downloadCsv:downloadCsv,downloadPack:downloadPack,loadPreset:loadPreset,version:'1.0',checkout:CHECKOUT,checkoutLive:checkoutLive,
   licence:{sig:keySig,valid:keyChecksumOk,shape:function(k){return !!keyShape(k);},
     setVerifyUrl:function(u){LICENSE_VERIFY_URL=String(u||'');render();},verifyUrl:function(){return LICENSE_VERIFY_URL;}}};
 boot();
