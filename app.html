@@ -804,6 +804,7 @@ footer.f a{color:var(--muted)}
     <span>TenderGate is a record-keeping and workflow tool, not legal advice.</span>
     <a href="index.html">Product page</a>
   </div>
+  <div class="l" style="flex-basis:100%">More COREBRIDGE tools: <a href="https://ktown999.github.io/retainerlens/">RetainerLens</a> · <a href="https://ktown999.github.io/roundproof/">RoundProof</a> · <a href="https://ktown999.github.io/aireceipt/">AI Receipt</a> · <a href="https://ktown999.github.io/showclear/">ShowClear</a> · <a href="https://ktown999.github.io/closeproof/">CloseProof</a> · <a href="https://ktown999.github.io/brandkithub/">BrandKit Hub</a> · <a href="https://ktown999.github.io/shipnote/">ShipNote</a> · <a href="https://ktown999.github.io/licensecard/">LicenseCard</a></div>
 </footer>
 
 <div id="printRoot"></div>
@@ -1450,7 +1451,19 @@ function paywall(what){
     pack:['Submission pack is a paid feature','A Bid Pass or Pro unlocks the pack so a colleague can open this bid in their own browser.']};
   var m=map[what]||['Paid feature',''];
   openDialog(m[0],'<p>'+esc(m[1])+'</p>'+priceSummary(),
-    [{label:'Not now',cls:'ghost',fn:closeDialog},{label:'See plans',cls:'green',fn:function(){closeDialog();openCheckout('pass');}}]);
+    [{label:'Not now',cls:'ghost',fn:closeDialog},{label:'Buy Bid Pass — $29',cls:'green',fn:function(){closeDialog();buyNow('pass');}},{label:'See plans',cls:'ghost',fn:function(){closeDialog();openCheckout('pass');}}]);
+}
+function buyNow(kind){
+  var url=CHECKOUT.polar[kind||'pass'];
+  if(url){
+    /* window.open with 'noopener' returns null even when the tab opens, so keep the
+       same-tab fallback on the return value instead. */
+    var w=window.open(url,'_blank');
+    if(w){try{w.opener=null;}catch(e){}}
+    else{window.location.href=url;}
+    return true;
+  }
+  return false;
 }
 
 var CHECKOUT={

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TenderGate — every mandatory clause, gated before you submit</title>
-<meta name="description" content="Paste a tender, get a compliance matrix with an owner, evidence and status for every requirement, and a gate that blocks submission until the mandatory ones are met. Runs in your browser: your tender is never uploaded.">
+<meta name="description" content="Paste a tender, get a compliance matrix with an owner, evidence and status for every requirement, and a gate that holds your submission pack until the mandatory ones are met. Runs in your browser: your tender is never uploaded.">
 <link rel="canonical" href="https://ktown999.github.io/tendergate/">
 <meta property="og:title" content="TenderGate — every mandatory clause, gated before you submit">
-<meta property="og:description" content="A compliance matrix that blocks submission until every mandatory requirement is met. Built for 1–10 person bid teams. Nothing is uploaded: the tender stays in your browser.">
+<meta property="og:description" content="A compliance matrix that holds your submission pack until every mandatory requirement is met. Built for 1–10 person bid teams. Nothing is uploaded: the tender stays in your browser.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ktown999.github.io/tendergate/">
 <meta property="og:image" content="https://ktown999.github.io/tendergate/assets/og-tendergate.png">
@@ -483,7 +483,7 @@ dialog::backdrop{background:rgba(16,23,32,.44)}
     <div>
       <span class="eyebrow"><span class="d"></span>Compliance matrix · submission gate</span>
       <h1>One missed mandatory clause loses <em>the whole bid.</em></h1>
-      <p class="sub">Paste a tender. TenderGate turns it into a compliance matrix with an owner, an evidence line and a status for every requirement — then blocks the submission until the mandatory ones are actually met. It runs in your browser, so the tender never leaves it.</p>
+      <p class="sub">Paste a tender. Get a compliance matrix with an owner, evidence and status — and a gate that stays red until mandatory items are met.</p>
       <div class="cta-row">
         <a class="btn green lg" href="app.html">Open the workbench — free</a>
         <a class="btn lg ghost" href="app.html?sample=1">Walk through a sample bid</a>
@@ -601,7 +601,7 @@ dialog::backdrop{background:rgba(16,23,32,.44)}
           <tr><td class="nm">Caprix AI</td><td class="p">$249 / month</td><td>—</td><td class="yes">Yes — upload, AI extraction</td><td>Matrix included</td></tr>
           <tr><td class="nm">ProGigFinder</td><td class="p">$149 / month</td><td>—</td><td class="yes">Yes — upload</td><td>Checklist per requirement</td></tr>
           <tr><td class="nm">Lucius AI</td><td class="p">€149 / tender · €249 / month</td><td class="p">€149 once</td><td class="yes">Yes — upload, AI extraction</td><td>Matrix included</td></tr>
-          <tr><td class="nm us">TenderGate</td><td class="p us">$0 · $29 per bid · $19 / month</td><td class="p us">$29 once, 90 days</td><td class="no us">No — parsed in your browser</td><td class="no us">Yes — blocks until every mandatory is met</td></tr>
+          <tr><td class="nm us">TenderGate</td><td class="p us">$0 · $29 per bid · $19 / month</td><td class="p us">$29 once, 90 days</td><td class="no us">No — parsed in your browser</td><td class="no us">Yes — holds the pack until every mandatory is met</td></tr>
         </tbody>
       </table>
     </div>
@@ -661,6 +661,7 @@ dialog::backdrop{background:rgba(16,23,32,.44)}
           <li>7-day money-back guarantee</li>
         </ul>
         <button class="btn primary" data-buy="pro_monthly">Subscribe — $19/mo</button>
+        <button class="btn" data-buy="pro_yearly" style="margin-top:8px">Yearly — $190 (two months free)</button>
       </div>
     </div>
 
@@ -686,7 +687,7 @@ dialog::backdrop{background:rgba(16,23,32,.44)}
     <div class="faq">
       <details open><summary>Where does my tender go?</summary><div class="a"><p>Nowhere. The page parses and stores everything in your browser’s local storage. There is no upload endpoint, no account, no analytics and no third-party script. Once the page has loaded, the workbench makes no request at all — you can confirm it in your browser’s network panel.</p><p>To move a bid to a colleague, use <b>Exports → Submission pack (JSON)</b> and open that file in their browser.</p></div></details>
       <details><summary>Does it extract requirements with AI?</summary><div class="a"><p>No. The splitter recognises numbering, bullets, section headings, mandatory language (“must”, “shall”, “will be rejected”) and score weights (“20 points”, “30%”). Every row keeps its clause number and its original wording. You confirm or correct each row in the matrix — nothing is invented, and nothing is paraphrased.</p><p>That is a deliberate limit: an AI summary of a 200-page tender is a second document you have to audit. TenderGate is the audit.</p></div></details>
-      <details><summary>What exactly blocks a submission?</summary><div class="a"><p>Three hard rules: every <b>mandatory</b> requirement is marked Met (or N/A), no <b>evidence</b> expires before the closing date, and every <b>required document</b> is attached. Two softer checks raise “at risk”: scored coverage below your threshold (80% by default) and a closing date inside seven days. A missing or passed closing date is a blocker of its own.</p></div></details>
+      <details><summary>What exactly holds a submission pack?</summary><div class="a"><p>Three hard rules: every <b>mandatory</b> requirement is marked Met (or N/A), no <b>evidence</b> expires before the closing date, and every <b>required document</b> is attached. Two softer checks raise “at risk”: scored coverage below your threshold (80% by default) and a closing date inside seven days. A missing or passed closing date is a blocker of its own.</p></div></details>
       <details><summary>Is the free plan a trial?</summary><div class="a"><p>No. It is a permanent, scope-limited plan: one bid, 20 requirements, the full matrix and gate, watermarked PDF. No card, no expiry. You upgrade when a second bid or a clean export matters.</p></div></details>
       <details><summary>What happens when the 90 days on a Bid Pass end?</summary><div class="a"><p>The bid stays readable in your browser. Editing, CSV and clean exports need a new pass or Pro. Nothing is deleted, and nothing renews by itself — the pass is charged once.</p></div></details>
       <details><summary>Can two people work on the same bid?</summary><div class="a"><p>Yes, by file: the submission pack carries the whole bid — requirements, owners, evidence and gate — and opens in a colleague’s browser with no account. It is a handoff, not real-time co-editing; if two people edit the same file at the same time, you will have two files to reconcile.</p></div></details>
@@ -716,8 +717,12 @@ dialog::backdrop{background:rgba(16,23,32,.44)}
           <li><a href="#faq">FAQ</a></li>
         </ul></div>
         <div><h4>Other COREBRIDGE tools</h4><ul>
-          <li><a href="https://ktown999.github.io/roundproof/">RoundProof</a></li>
           <li><a href="https://ktown999.github.io/retainerlens/">RetainerLens</a></li>
+          <li><a href="https://ktown999.github.io/roundproof/">RoundProof</a></li>
+          <li><a href="https://ktown999.github.io/aireceipt/">AI Receipt</a></li>
+          <li><a href="https://ktown999.github.io/showclear/">ShowClear</a></li>
+          <li><a href="https://ktown999.github.io/closeproof/">CloseProof</a></li>
+          <li><a href="https://ktown999.github.io/brandkithub/">BrandKit Hub</a></li>
           <li><a href="https://ktown999.github.io/shipnote/">ShipNote</a></li>
           <li><a href="https://ktown999.github.io/licensecard/">LicenseCard</a></li>
         </ul></div>
